@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/manifest.schema.json",
+  "title": "Bitstream module manifest (module.json)",
+  "type": "object",
+  "required": ["id", "name", "version", "bitstream"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "bitstream": { "type": "string", "description": "Supported Bitstream versions: space separated comparators (>=1.0.0 <2.0.0), ^1.0.0, ~1.2.0 or *." },
+    "author": { "type": "string", "maxLength": 100 },
+    "description": { "type": "string", "maxLength": 500 },
+    "license": { "type": "string", "maxLength": 60 },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Admin API scopes (x-scopes of admin.yaml) plus client_routes.",
+      "items": { "type": "string", "pattern": "^([a-z]+:[a-z]+|client_routes)$" }
+    },
+    "backend": {
+      "type": "object",
+      "required": ["exec"],
+      "additionalProperties": false,
+      "properties": {
+        "exec": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z0-9]+/[a-z0-9]+$" },
+          "additionalProperties": { "type": "string" },
+          "description": "goos/goarch to a file in the package."
+        }
+      }
+    },
+    "ui": {
+      "type": "object",
+      "required": ["entry"],
+      "additionalProperties": false,
+      "properties": { "entry": { "type": "string" } }
+    },
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "enum": ["playlist", "player_api", "play.authorize"] },
+              "fail_closed": { "type": "boolean", "default": false },
+              "timeout_ms": { "type": "integer", "minimum": 1, "maximum": 2000, "default": 200 }
+            }
+          }
+        },
+        "events": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["line.created", "stream.failed", "stream.failover"] }
+        }
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "cron"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+          "cron": { "type": "string", "description": "5 field cron: minute hour day month weekday." }
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "description": "JSON Schema subset rendered as a form: an object of string, number, integer or boolean properties.",
+      "properties": {
+        "type": { "const": "object" },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["type"],
+            "properties": {
+              "type": { "enum": ["string", "number", "integer", "boolean"] },
+              "title": { "type": "string" },
+              "description": { "type": "string" },
+              "default": {},
+              "enum": { "type": "array" },
+              "minimum": { "type": "number" },
+              "maximum": { "type": "number" },
+              "maxLength": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "i18n": {
+      "type": "object",
+      "required": ["en"],
+      "propertyNames": { "enum": ["en", "pt-BR", "es"] },
+      "additionalProperties": { "type": "object" }
+    },
+    "data_version": { "type": "integer", "minimum": 0, "default": 0 },
+    "files": {
+      "type": "object",
+      "description": "sha256 hex of every other file in the zip. Written by bspack.",
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    }
+  }
+}

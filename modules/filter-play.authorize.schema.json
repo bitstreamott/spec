@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/filter-play.authorize.schema.json",
+  "title": "play.authorize filter",
+  "type": "object",
+  "required": [
+    "line",
+    "kind",
+    "content_id",
+    "ip"
+  ],
+  "properties": {
+    "line": {
+      "type": "object",
+      "required": [
+        "id",
+        "username"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "username": {
+          "type": "string"
+        }
+      }
+    },
+    "kind": {
+      "enum": [
+        "live",
+        "radio",
+        "movie",
+        "episode"
+      ]
+    },
+    "content_id": {
+      "type": "integer"
+    },
+    "ip": {
+      "type": "string"
+    },
+    "user_agent": {
+      "type": "string"
+    },
+    "country": {
+      "type": "string"
+    },
+    "asn": {
+      "type": "integer"
+    }
+  },
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": [
+        "allow"
+      ],
+      "properties": {
+        "allow": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    }
+  },
+  "description": "Return $defs/result."
+}

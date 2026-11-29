@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-line.created.schema.json",
+  "title": "line.created event data",
+  "type": "object",
+  "required": [
+    "line_id",
+    "username",
+    "owner_id"
+  ],
+  "properties": {
+    "line_id": {
+      "type": "integer"
+    },
+    "username": {
+      "type": "string"
+    },
+    "owner_id": {
+      "type": "integer"
+    },
+    "package_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "exp_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "max_connections": {
+      "type": "integer"
+    },
+    "trial": {
+      "type": "boolean"
+    }
+  }
+}

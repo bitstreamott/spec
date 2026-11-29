@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/filter-playlist.schema.json",
+  "title": "playlist filter: data in and out",
+  "type": "object",
+  "required": [
+    "line",
+    "type",
+    "entries"
+  ],
+  "properties": {
+    "line": {
+      "type": "object",
+      "required": [
+        "id",
+        "username"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "username": {
+          "type": "string"
+        }
+      }
+    },
+    "type": {
+      "enum": [
+        "m3u",
+        "m3u_plus"
+      ]
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "url"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "live",
+              "radio",
+              "created",
+              "movie",
+              "episode"
+            ]
+          },
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tvg_id": {
+            "type": "string"
+          },
+          "logo": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Stream URL with {username} and {password} placeholders."
+          }
+        }
+      }
+    }
+  },
+  "description": "Return {\"data\": <same shape>}. Only entries are read back."
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/filter-player_api.schema.json",
+  "title": "player_api filter: data in and out",
+  "type": "object",
+  "required": [
+    "line",
+    "action",
+    "body"
+  ],
+  "properties": {
+    "line": {
+      "type": "object",
+      "required": [
+        "id",
+        "username"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "username": {
+          "type": "string"
+        }
+      }
+    },
+    "action": {
+      "type": "string",
+      "description": "login, or the get_* action."
+    },
+    "body": {
+      "description": "The JSON response the app would get."
+    }
+  },
+  "description": "Return {\"data\": <same shape>}. Only body is read back."
+}

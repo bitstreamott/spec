@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-stream.failover.schema.json",
+  "title": "stream.failover event data",
+  "type": "object",
+  "required": [
+    "stream_id",
+    "node_id",
+    "state"
+  ],
+  "properties": {
+    "stream_id": {
+      "type": "integer"
+    },
+    "node_id": {
+      "type": "integer"
+    },
+    "state": {
+      "const": "fallback"
+    },
+    "source_index": {
+      "type": "integer"
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}
