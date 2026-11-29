@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/assets/banner.png" alt="Bitstream: IPTV and streaming panel" width="100%"></p>
+
 # bitstreamott/spec
 
 **English** | [Português](README.pt-BR.md) | [Español](README.es.md)
