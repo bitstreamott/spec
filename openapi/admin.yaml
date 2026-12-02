@@ -640,6 +640,57 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /setup/provision:
+    post:
+      operationId: runSetupStep
+      tags:
+      - Setup
+      summary: Install something on this server (setup)
+      description: |-
+        Unauthenticated, and only while setup is not complete. Protected like `/setup/complete`: `X-BS-Setup-Code` unless loopback, same rate limit. Asks the setup helper (bs-setupd, root) to run one step and streams its log as NDJSON: lines `{"line": "..."}`, then `{"done": true, "ok": true|false, "error": "..."}`.
+
+        Steps: `install` (PostgreSQL and Redis, here or external, then the panel restarts out of setup mode), `local_node` (this server streams too), `security` (`firewall: true` turns the firewall and the panel lockdown on), `last` (the result and last log lines of the latest step, for a wizard whose stream was cut by the restart). The helper refuses everything once setup is done.
+
+        Roles: `admin`.
+      x-roles:
+      - admin
+      x-required-scopes: []
+      security: []
+      parameters:
+      - name: X-BS-Setup-Code
+        in: header
+        description: One time code printed by the installer.
+        schema:
+          type: string
+          examples:
+          - XXXX-XXXX
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupStepRequest'
+      responses:
+        '200':
+          description: NDJSON stream of the step's log, ending with a `done` line.
+          content:
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/SetupStepMessage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The setup helper is not running on this server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /setup/cloudflare/zones:
     post:
       operationId: listSetupCloudflareZones
@@ -11448,7 +11499,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
   /logs/vod-jobs:
     get:
-      operationId: listVodJobs
+      operationId: listVodJobLogs
       tags:
       - Logs
       summary: Encoding queue
@@ -19351,11 +19402,7 @@ components:
           description: The user's own WhatsApp/share message for line access. Null when not set. Placeholders `{name}` `{server}` `{url}`
             `{username}` `{password}` `{m3u}` `{expires}`.
           examples:
-          - "Hi {name}
-User: {username}
-Password: {password}
-Server: {url}
-Valid until {expires}"
+          - "Hi {name}\nUser: {username}\nPassword: {password}\nServer: {url}\nValid until {expires}"
         share_template_default:
           type:
           - string
@@ -22925,6 +22972,77 @@ Valid until {expires}"
       - api_token
       - zone_id
       - panel_domain
+    SetupStepRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - install
+          - local_node
+          - security
+          - last
+        params:
+          type: object
+          properties:
+            db:
+              type: object
+              description: Empty `url` installs PostgreSQL on this server.
+              properties:
+                url:
+                  type: string
+                  examples:
+                  - postgres://bitstream:secret@db.example.com:5432/bitstream?sslmode=require
+                direct_url:
+                  type: string
+                  description: Needed with PgBouncer, for migrations and backups.
+                pgbouncer:
+                  type: boolean
+            redis:
+              type: object
+              description: Empty `addr` installs Redis on this server (recommended).
+              properties:
+                addr:
+                  type: string
+                  examples:
+                  - redis.example.com:6379
+                user:
+                  type: string
+                password:
+                  type: string
+                tls:
+                  type: boolean
+            firewall:
+              type: boolean
+              description: For `security`.
+      required:
+      - action
+    SetupStepMessage:
+      type: object
+      properties:
+        line:
+          type: string
+        done:
+          type: boolean
+        ok:
+          type: boolean
+        error:
+          type: string
+        last:
+          type: object
+          properties:
+            action:
+              type: string
+            running:
+              type: boolean
+            ok:
+              type: boolean
+            error:
+              type: string
+            lines:
+              type: array
+              items:
+                type: string
     SetupStatus:
       type: object
       properties:
@@ -22972,9 +23090,22 @@ Valid until {expires}"
           description: False only when the control runs with `BS_SETUP_SKIP_CLOUDFLARE=1` (test labs).
           examples:
           - true
+        mode:
+          type: string
+          enum:
+          - bootstrap
+          - normal
+          description: '`bootstrap` right after deploy/install.sh: there is no database yet and only the setup endpoints answer. The `install` step of `/setup/provision` installs it and the panel restarts in `normal`.'
+          examples:
+          - bootstrap
+        provision_available:
+          type: boolean
+          description: The setup helper (bs-setupd) is running, so `/setup/provision` can install things on this server.
+          examples:
+          - true
         license_required:
           type: boolean
-          description: False only when the control runs with `BS_LICENSE_SKIP=1` (test labs). When true, complete registers the panel for its free license first.
+          description: False only in test builds. When true, complete registers the panel for its free license first.
           examples:
           - true
       required:
