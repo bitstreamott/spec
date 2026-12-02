@@ -816,7 +816,7 @@ paths:
       - Setup
       summary: Finish first run setup
       description: |-
-        Unauthenticated, and only while setup is not complete; afterwards it returns `409 setup_already_complete`. Creates the first admin, stores the base settings and signs the admin in (same response as login). The `cloudflare` block is required: the server checks the token and zone with Cloudflare again and writes the panel DNS records before it creates the admin, then sets `panel_url` to `https://<panel_domain>`, stores the token encrypted (same setting as the Cloudflare page) and starts the dns-01 certificate in the background. Failures are `400 validation_failed` with `details.fields` and `details.reasons` keyed `cloudflare.<field>`. Only `BS_SETUP_SKIP_CLOUDFLARE=1` on the control process (test labs) lifts the requirement. The free license is required too: the server registers the panel with the license server (panel id, panel URL, version, and `license_email` only if given) before it creates the admin. When the license server cannot be reached it answers `502 license_server_unreachable` and creates nothing: try again. `BS_LICENSE_SKIP=1` (test labs) lifts this. Needs the one time setup code printed by the installer in `X-BS-Setup-Code`, unless the connection comes straight from the panel host's loopback (an SSH tunnel) with no proxy forwarding headers.
+        Unauthenticated, and only while setup is not complete; afterwards it returns `409 setup_already_complete`. Creates the first admin, stores the base settings and signs the admin in (same response as login). The `cloudflare` block is required: the server checks the token and zone with Cloudflare again and writes the panel DNS records before it creates the admin, then sets `panel_url` to `https://<panel_domain>`, stores the token encrypted (same setting as the Cloudflare page) and starts the dns-01 certificate in the background. Failures are `400 validation_failed` with `details.fields` and `details.reasons` keyed `cloudflare.<field>`. Only `BS_SETUP_SKIP_CLOUDFLARE=1` on the control process (test labs) lifts the requirement. The free license is required too: `license_key` is the key the owner gets at https://bitstreamott.com/get-license (panels never create keys). The server ties it to this panel with the license server (key, panel id, panel URL, version) before it creates the admin. A key that does not exist is `400 license_key_unknown`; a key another panel uses is `409 license_key_in_use`. When the license server cannot be reached it answers `502 license_server_unreachable` and creates nothing: try again. `BS_LICENSE_SKIP=1` (test labs) lifts this. Needs the one time setup code printed by the installer in `X-BS-Setup-Code`, unless the connection comes straight from the panel host's loopback (an SSH tunnel) with no proxy forwarding headers.
 
         Roles: `admin`.
       x-roles:
@@ -6207,6 +6207,48 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /nodes/{id}/processes/{pid}/kill:
+    post:
+      operationId: killNodeProcess
+      tags:
+      - Nodes
+      summary: Stop a ghost ffmpeg
+      description: |-
+        Stops an ffmpeg on the node's machine that no node runs (`ghost` in the process list): left by a crash, an old install or other software.
+        The node sends SIGTERM, then SIGKILL after 3 seconds. It refuses its own ffmpeg (stop the channel or job instead), any other program,
+        and processes of other users (it does not run as root). `409 node_offline`, `409 node_too_old` or `409 kill_refused` with the reason.
+
+        Channels a node still runs after they were deleted or moved are stopped on their own: the panel resends that node its config within about a minute.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: pid
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 2
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /processes:
     get:
       operationId: listMachineProcesses
@@ -9382,9 +9424,9 @@ paths:
       operationId: activateLicense
       tags:
       - License
-      summary: Activate the free license again
+      summary: Activate a license key
       description: |-
-        Registers this panel with the license server again and refreshes the status. The same panel always gets the same key. `email` is optional and sent only when given. `502 license_server_unreachable` when the server cannot be reached: nothing changes, try again later.
+        Ties a key from https://bitstreamott.com/get-license to this panel and refreshes the status. Without `license_key` it activates the stored key again (`400 license_key_required` when there is none). A key that does not exist is `400 license_key_unknown`; a key another panel uses is `409 license_key_in_use`. `502 license_server_unreachable` when the server cannot be reached: nothing changes, try again later.
 
         Roles: `admin`. API key scopes: `license:write`.
       x-roles:
@@ -9398,13 +9440,11 @@ paths:
             schema:
               type: object
               properties:
-                email:
-                  type:
-                  - string
-                  - 'null'
-                  description: Optional contact email for license notices.
+                license_key:
+                  type: string
+                  description: Key from https://bitstreamott.com/get-license. Case and spaces around it are ignored. Empty activates the stored key again.
                   examples:
-                  - owner@example.com
+                  - BSL-ABCDE-FGHIJ-KLMNO-PQRS2
       responses:
         '200':
           description: OK
@@ -9418,6 +9458,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The key is already used by another panel (`license_key_in_use`). Get a new free key at https://bitstreamott.com/get-license.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '502':
@@ -18250,7 +18296,7 @@ components:
           - failed
         error_code:
           type: string
-          description: 'Empty unless failed: host_key_mismatch, ssh_auth_failed, ssh_key_invalid, ssh_unreachable, arch_mismatch, shared_host, upload_failed, install_failed, install_timeout, ssh_failed.'
+          description: 'Empty unless failed: host_key_mismatch, ssh_auth_failed, ssh_key_invalid, ssh_unreachable, not_root, arch_mismatch, shared_host, upload_failed, install_failed, install_timeout, ssh_failed.'
         error:
           type: string
           description: Why it failed, in English (no secrets). Show error_code translated.
@@ -18398,6 +18444,12 @@ components:
             (up to 11 digits, like 21 99876-5432) gets the panel's phone_country_code; a leading + or 00 means it already has one.
           examples:
           - '5521998765432'
+        client_telegram:
+          type: string
+          description: Optional Telegram username, stored without @. On write, @name, t.me/name and https://t.me/name are accepted. Letters,
+            digits and _, up to 32.
+          examples:
+          - maria_tv
         id:
           type: integer
           description: Unique id.
@@ -18647,6 +18699,12 @@ components:
             (up to 11 digits, like 21 99876-5432) gets the panel's phone_country_code; a leading + or 00 means it already has one.
           examples:
           - '5521998765432'
+        client_telegram:
+          type: string
+          description: Optional Telegram username, stored without @. On write, @name, t.me/name and https://t.me/name are accepted. Letters,
+            digits and _, up to 32.
+          examples:
+          - maria_tv
         username:
           type: string
           description: Login used by IPTV apps. Generated when omitted on create. Letters, digits and `._@-`.
@@ -18805,6 +18863,12 @@ components:
             (up to 11 digits, like 21 99876-5432) gets the panel's phone_country_code; a leading + or 00 means it already has one.
           examples:
           - '5521998765432'
+        client_telegram:
+          type: string
+          description: Optional Telegram username, stored without @. On write, @name, t.me/name and https://t.me/name are accepted. Letters,
+            digits and _, up to 32.
+          examples:
+          - maria_tv
         username:
           type: string
           description: Login used by IPTV apps. Generated when omitted on create. Letters, digits and `._@-`.
@@ -21428,11 +21492,11 @@ Valid until {expires}"
         m3u:
           type: string
           examples:
-          - http://tv.example.com/get.php?username=joao2291&password=k8Jw2pQz&type=m3u&output=ts
+          - http://tv.example.com/get.php?username=joao2291&password=k8Jw2pQz&type=m3u
         m3u_plus:
           type: string
           examples:
-          - http://tv.example.com/get.php?username=joao2291&password=k8Jw2pQz&type=m3u_plus&output=ts
+          - http://tv.example.com/get.php?username=joao2291&password=k8Jw2pQz&type=m3u_plus
         m3u_plus_hls:
           type: string
           examples:
@@ -21683,6 +21747,8 @@ Valid until {expires}"
       - write_bps
       - role
       - stream_id
+      - ghost
+      - killable
       properties:
         pid:
           type: integer
@@ -21749,6 +21815,12 @@ Valid until {expires}"
           - 'null'
           format: int64
           description: ffmpeg spawned by the node for this stream.
+        ghost:
+          type: boolean
+          description: An ffmpeg on a node's machine that no node runs (not a channel, not a job of bs-node).
+        killable:
+          type: boolean
+          description: A ghost the node can stop (it runs as the node's user and the node is online).
     Process:
       type: object
       properties:
@@ -22789,11 +22861,11 @@ Valid until {expires}"
           - en
           - pt-BR
           - es
-        license_email:
+        license_key:
           type: string
-          description: Optional. Sent to the license server with the activation, only when filled in.
+          description: Key from https://bitstreamott.com/get-license (BSL-XXXXX-XXXXX-XXXXX-XXXXX). Required unless the server runs as a test lab.
           examples:
-          - owner@example.com
+          - BSL-ABCDE-FGHIJ-KLMNO-PQRS2
         local_node:
           type: boolean
           description: Register a streaming node on this same machine (delivery_mode proxy, or redirect when `cloudflare.node_domain` is set).
