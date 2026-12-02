@@ -6258,6 +6258,40 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /nodes/{id}/capacity-test:
+    post:
+      operationId: testNodeCapacity
+      tags:
+      - Nodes
+      summary: Test what a server can serve
+      description: |-
+        The node measures its machine again (about 20 seconds, with a speed test against Cloudflare) and answers with the
+        result. It is also stored in the node's `inventory.capacity`. The node's `max_clients` takes the new `clients` number,
+        unless someone typed `max_clients` by hand. Every node runs this test once on its first start.
+        `409 node_offline` or `409 node_too_old`.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeCapacity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /nodes/{id}/processes/{pid}/kill:
     post:
       operationId: killNodeProcess
@@ -20304,6 +20338,8 @@ components:
       type: object
       description: What the node reports about its machine.
       properties:
+        capacity:
+          $ref: '#/components/schemas/NodeCapacity'
         cpu_model:
           type: string
           examples:
@@ -22972,6 +23008,75 @@ components:
       - api_token
       - zone_id
       - panel_domain
+    NodeCapacity:
+      type: object
+      description: |-
+        What one machine can serve, from a test run on it: CPU, memory, free disk, network card and a speed test
+        against Cloudflare (speed.cloudflare.com). The standard numbers: 3 Mb/s per viewer and per channel downloaded,
+        50 MB of memory and 0.02 core per channel, 50 KB per viewer, about 1000 viewers per core, 20 % kept spare.
+        Memory for the system and bs-node is set aside first, and for the panel, PostgreSQL and Redis when they run
+        on the same machine. Disk for movies and the TV archive is not counted.
+      properties:
+        at:
+          type: string
+          format: date-time
+        cores:
+          type: integer
+          format: int32
+        mem_bytes:
+          type: integer
+          format: int64
+        disk_free_bytes:
+          type: integer
+          format: int64
+        link_mbps:
+          type: integer
+          format: int32
+          description: Network card speed. Missing when unknown, common on virtual machines.
+        down_mbps:
+          type: number
+          description: Measured download, 0 when the speed test did not run.
+        up_mbps:
+          type: number
+          description: Measured upload, 0 when the speed test did not run.
+        speed_error:
+          type: string
+          description: Why the speed test did not run. The card speed is used instead, if known.
+        panel_here:
+          type: boolean
+        reserved_bytes:
+          type: integer
+          format: int64
+          description: Memory set aside for the system, bs-node and, with `panel_here`, the panel stack.
+        channels:
+          type: integer
+          format: int32
+          description: The most channels this machine can run with no viewers.
+          examples:
+          - 124
+        clients:
+          type: integer
+          format: int32
+          description: Viewers it can serve with half of those channels running. The node's `max_clients` is filled with it.
+          examples:
+          - 266
+        channels_limited_by:
+          type: string
+          enum:
+          - memory
+          - cpu
+          - download
+          - ''
+        clients_limited_by:
+          type: string
+          enum:
+          - upload
+          - cpu
+          - memory
+          - ''
+      required:
+      - channels
+      - clients
     SetupStepRequest:
       type: object
       properties:
@@ -22981,6 +23086,7 @@ components:
           - install
           - local_node
           - security
+          - assess
           - last
         params:
           type: object
@@ -23028,6 +23134,9 @@ components:
           type: boolean
         error:
           type: string
+        capacity:
+          $ref: '#/components/schemas/NodeCapacity'
+          description: Ends an `assess` run.
         last:
           type: object
           properties:
