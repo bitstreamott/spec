@@ -462,7 +462,7 @@ Paths: `/get.php?username=U&password=P&type=T&output=O[&key=K]` and `/playlist/U
 | Parameter | Values | Default |
 |---|---|---|
 | `type` | `m3u`, `m3u_plus` | `m3u_plus` |
-| `output` | `ts` (alias `mpegts`), `m3u8` (alias `hls`), `mpd` (alias `dash`: `.mpd` links for channels with DASH output, `.ts` for the others), `auto` (alias `none`): live links without extension, the player chooses and the server answers MPEG-TS by default | `ts` |
+| `output` | `ts` (alias `mpegts`), `m3u8` (alias `hls`), `mpd` (alias `dash`: `.mpd` links for channels with DASH output, `.ts` for the others), `auto` (alias `none`): live links without extension, the player chooses and the server answers MPEG-TS by default. Any other value is treated as `auto`. | `auto` |
 | `key` | comma list of `live`, `created_live`, `radio_streams`, `movie`, `series` | everything |
 
 Other `type` values from XC_VM (Enigma2, dreambox, simple, octagon, ...) answer `400` in v1. `output=rtmp` is treated as `ts`.
@@ -520,7 +520,7 @@ Rules:
 - Double quotes inside attribute values are replaced by `'`; line breaks in names are replaced by spaces.
 - Order: live and created channels, then radios, then movies, then series episodes (series in bouquet order, season and episode ascending). Within each kind, the line's bouquet order.
 - `key` selects kinds, in the fixed order above. Decision: `created_live` and `radio_streams` work on their own (XC_VM returned nothing for them because of a type filter bug); `live` includes created channels.
-- Live URLs use the short form `{base}U/P/{id}.{ext}` with `ext` = `ts` or `m3u8` from `output`, or `{base}U/P/{id}` with no extension when `output=auto`. Movie URLs `{base}movie/U/P/{id}.{container}`, episodes `{base}series/U/P/{id}.{container}`.
+- Live URLs use the short form `{base}U/P/{id}.{ext}` with `ext` = `ts` or `m3u8` from `output`, or `{base}U/P/{id}` with no extension when `output` is missing or `auto`. Movie URLs `{base}movie/U/P/{id}.{container}`, episodes `{base}series/U/P/{id}.{container}`.
 - Username and password are percent encoded as path segments (RFC 3986) when they contain characters outside `A-Z a-z 0-9 - . _ ~`. Decision: XC_VM did not encode them and broke on `/`, `#` or `?`.
 - Catch-up channels (m3u_plus only) get `catchup="xc" catchup-days="N" catchup-source="{base}timeshift/U/P/{duration:60}/{utc}/{id}.ts" timeshift="N"`. `catchup="xc"` is what TiviMate, OTT Navigator and Kodi IPTV Simple read; `catchup-source` uses their placeholders (`{utc}` is Unix seconds, so no timezone guess); `timeshift=` is the XC_VM attribute for older apps.
 - Adult categories keep their `group-title`. Lines with `hide_adult` do not get adult items at all.
