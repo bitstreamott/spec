@@ -7453,6 +7453,186 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /security/database:
+    get:
+      operationId: getDatabaseSecurity
+      tags:
+      - Security
+      summary: Database and Redis security
+      description: |-
+        How the panel logs in to the local PostgreSQL, whether TLS and the firewall are on, and the external accesses.
+        `available` is false when PostgreSQL is not on this server or the setup helper (bs-setupd) is not running here.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `security:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - security:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatabaseSecurity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /security/database/accesses:
+    post:
+      operationId: grantDatabaseAccess
+      tags:
+      - Security
+      summary: Let one IP log in to the database
+      description: |-
+        Creates a PostgreSQL login for one IP address only (never a range), read only or read and write, until a date
+        or until revoked. Needs `password` and a 2FA `totp_code`; 2FA must be on (`403 totp_required`). The first access
+        turns on TLS and makes PostgreSQL listen on every address; pg_hba (`hostssl`, `scram-sha-256`) and, when the
+        firewall is on, a rule for that IP alone limit who gets in. The password is in this answer only and never stored.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `security:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - security:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DatabaseAccessCreate'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatabaseAccessCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/database/accesses/{id}/revoke:
+    post:
+      operationId: revokeDatabaseAccess
+      tags:
+      - Security
+      summary: Remove a database access
+      description: |-
+        Ends its sessions and removes the login, its pg_hba line and its firewall rule. Needs `password` and `totp_code`.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `security:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - security:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reauth'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/database/local-auth:
+    put:
+      operationId: setDatabaseLocalAuth
+      tags:
+      - Security
+      summary: How the panel logs in to the local database
+      description: |-
+        `peer`: bs-control logs in over the local socket as its system user, with no password anywhere (the default for new
+        installs). `password`: a new random password over 127.0.0.1, kept in control.env. The new way is tried before it is
+        saved, then the panel restarts (`202`). Needs `password` and `totp_code`.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `security:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - security:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DatabaseLocalAuth'
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restarting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /security/redis/password:
+    post:
+      operationId: rotateRedisPassword
+      tags:
+      - Security
+      summary: New password for the local Redis
+      description: |-
+        Redis takes the new password at once and keeps open connections, so no session is lost. The panel restarts (`202`).
+        Redis always listens on 127.0.0.1 only. Needs `password` and `totp_code`.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `security:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - security:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reauth'
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restarting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /security/login-attempts:
     get:
       operationId: listLoginAttempts
@@ -19202,6 +19382,172 @@ components:
       - node_id
       - level
       - message
+    Reauth:
+      type: object
+      properties:
+        password:
+          type: string
+          format: password
+        totp_code:
+          type: string
+          description: A code from the authenticator app, or a recovery code.
+      required:
+      - password
+      - totp_code
+    Restarting:
+      type: object
+      properties:
+        restarting:
+          type: boolean
+    DatabaseAccess:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        ip:
+          type: string
+          examples:
+          - 203.0.113.10
+        mode:
+          type: string
+          enum:
+          - read
+          - write
+        role:
+          type: string
+          description: The PostgreSQL user name.
+          examples:
+          - bs_ext_1a2b3c4d
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - ip
+      - mode
+      - role
+      - expires_at
+      - created_at
+    DatabaseSecurity:
+      type: object
+      properties:
+        available:
+          type: boolean
+        reason:
+          type: string
+        local_auth:
+          type: string
+          enum:
+          - peer
+          - password
+        port:
+          type: integer
+          format: int32
+        tls:
+          type: boolean
+        firewall:
+          type: boolean
+          description: The firewall (ufw) is on. When off, the database port answers every address and only pg_hba limits it.
+        redis_local:
+          type: boolean
+        accesses:
+          type: array
+          items:
+            $ref: '#/components/schemas/DatabaseAccess'
+      required:
+      - available
+      - tls
+      - firewall
+      - redis_local
+      - accesses
+    DatabaseAccessCreate:
+      allOf:
+      - $ref: '#/components/schemas/Reauth'
+      - type: object
+        properties:
+          name:
+            type: string
+            maxLength: 64
+            examples:
+            - Office BI
+          ip:
+            type: string
+            description: One IPv4 or IPv6 address. Ranges and blocks like /24 are refused.
+          mode:
+            type: string
+            enum:
+            - read
+            - write
+          days:
+            type: integer
+            enum:
+            - 0
+            - 1
+            - 7
+            - 30
+            - 90
+            - 365
+            description: 0 = until revoked.
+          accept_risks:
+            type: boolean
+            description: Must be true.
+        required:
+        - name
+        - ip
+        - mode
+        - days
+        - accept_risks
+    DatabaseAccessCreated:
+      type: object
+      properties:
+        access:
+          $ref: '#/components/schemas/DatabaseAccess'
+        user:
+          type: string
+        password:
+          type: string
+          description: Shown once. Not stored anywhere.
+        port:
+          type: integer
+          format: int32
+        sslmode:
+          type: string
+          examples:
+          - require
+        cert_sha256:
+          type: string
+          description: Fingerprint of the server certificate, to check the first connection.
+        firewall:
+          type: boolean
+      required:
+      - access
+      - user
+      - password
+      - port
+      - sslmode
+      - cert_sha256
+      - firewall
+    DatabaseLocalAuth:
+      allOf:
+      - $ref: '#/components/schemas/Reauth'
+      - type: object
+        properties:
+          mode:
+            type: string
+            enum:
+            - peer
+            - password
+        required:
+        - mode
     LoginAttempt:
       type: object
       properties:
@@ -22803,6 +23149,9 @@ components:
           items:
             type: string
           description: Empty means any.
+        panel_domain_only:
+          type: boolean
+          description: Refuse the panel when it is opened by IP address; only its domain works. Loopback and IPs let in with `bs-access allow` on the server still pass. Can be turned on only from a session opened by domain.
         login_max_attempts:
           type: integer
           examples:
