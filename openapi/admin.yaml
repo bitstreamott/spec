@@ -720,6 +720,10 @@ paths:
             schema:
               type: object
               properties:
+                email:
+                  type: string
+                  maxLength: 200
+                  description: Email of the Cloudflare account. With it, api_token is the account Global API Key; without it, an API token.
                 api_token:
                   type: string
                   writeOnly: true
@@ -7633,6 +7637,127 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /system/host/services:
+    get:
+      operationId: listHostServices
+      tags:
+      - System
+      summary: Services of the panel server
+      description: |-
+        The Bitstream services on the server that runs the panel (bs-control, bs-node, bs-edge, postgresql, redis-server, bs-setupd), the ones installed there.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/HostService'
+                required:
+                - data
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /system/host/services/{name}/restart:
+    post:
+      operationId: restartHostService
+      tags:
+      - System
+      summary: Restart one service
+      description: |-
+        Restarts one service of the list. bs-control and bs-setupd restart a few seconds after the answer. Needs `password` and `totp_code`; 2FA must be on.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - bs-control
+          - bs-node
+          - bs-edge
+          - postgresql
+          - redis-server
+          - bs-setupd
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reauth'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restarting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /system/host/reboot:
+    post:
+      operationId: rebootHost
+      tags:
+      - System
+      summary: Restart the panel server
+      description: |-
+        Restarts the machine that runs the panel, a few seconds after the answer. Viewers on a node of this machine lose the stream until it is back. Needs `confirm: REBOOT`, `password` and `totp_code`; 2FA must be on.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostReboot'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restarting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /security/login-attempts:
     get:
       operationId: listLoginAttempts
@@ -8605,6 +8730,10 @@ paths:
             schema:
               type: object
               properties:
+                email:
+                  type: string
+                  maxLength: 200
+                  description: Email of the Cloudflare account. With it, api_token is the account Global API Key; without it, an API token.
                 api_token:
                   type: string
                   minLength: 20
@@ -19548,6 +19677,31 @@ components:
             - password
         required:
         - mode
+    HostService:
+      type: object
+      properties:
+        name:
+          type: string
+        active:
+          type: string
+          description: systemd state, like active, inactive or failed.
+        since:
+          type: string
+          description: When it entered that state, as systemd prints it.
+      required:
+      - name
+      - active
+    HostReboot:
+      allOf:
+      - $ref: '#/components/schemas/Reauth'
+      - type: object
+        properties:
+          confirm:
+            type: string
+            enum:
+            - REBOOT
+        required:
+        - confirm
     LoginAttempt:
       type: object
       properties:
@@ -23371,6 +23525,10 @@ components:
       type: object
       description: Cloudflare connection made by the setup wizard. Required to finish setup.
       properties:
+        email:
+          type: string
+          maxLength: 200
+          description: Email of the Cloudflare account. With it, api_token is the account Global API Key; without it, an API token.
         api_token:
           type: string
           writeOnly: true
