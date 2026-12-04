@@ -824,7 +824,7 @@ paths:
                   panel_url:
                     type: string
                     examples:
-                    - https://painel.example.com
+                    - https://panel.example.com:2083
                   records:
                     type: array
                     items:
@@ -846,10 +846,27 @@ paths:
                       - type
                       - content
                       - proxied
+                  remove:
+                    description: Web records (A, AAAA, CNAME) of the zone that setup deletes before writing its own. Mail (MX, TXT) and NS records stay.
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        type:
+                          type: string
+                        content:
+                          type: string
+                      required:
+                      - name
+                      - type
+                      - content
                 required:
                 - zone_name
                 - panel_url
                 - records
+                - remove
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
@@ -7754,6 +7771,88 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /system/nodes/{id}/restart:
+    post:
+      operationId: restartNodeService
+      tags:
+      - System
+      summary: Restart bs-node on a streaming server
+      description: |-
+        bs-node answers, then exits and systemd starts it again. Its channels stop for a moment and start again on their own. Needs `password` and `totp_code`; 2FA must be on. 409 `node_offline` or `node_too_old` when the node cannot do it.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reauth'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restarting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /system/nodes/{id}/reboot:
+    post:
+      operationId: rebootNode
+      tags:
+      - System
+      summary: Reboot a streaming server
+      description: |-
+        Reboots the machine of the node through its root power helper. Needs `confirm: REBOOT`, `password` and `totp_code`; 2FA must be on. 409 `node_offline`, `node_too_old` or `power_refused`.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostReboot'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Restarting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '429':
@@ -22366,6 +22465,10 @@ components:
           type: integer
           format: int64
           description: Machine memory in bytes (0 = unknown).
+        mem_used:
+          type: integer
+          format: int64
+          description: Memory the machine really uses (total minus available). The sum of the processes counts shared memory, like PostgreSQL's, many times. Absent from older nodes.
         processes:
           type: array
           items:
@@ -23622,7 +23725,15 @@ components:
         reserved_bytes:
           type: integer
           format: int64
-          description: Memory set aside for the system, bs-node and, with `panel_here`, the panel stack.
+          description: Memory set aside. The larger of the fixed sizes (system, bs-node and, with `panel_here`, the panel stack) and `used_bytes`, plus `free_bytes`.
+        used_bytes:
+          type: integer
+          format: int64
+          description: Memory other programs used during the test (the machine's channels not counted). Absent on results from before v0.1.1.
+        free_bytes:
+          type: integer
+          format: int64
+          description: Memory kept free for the operating system, 10 % of RAM between 256 MB and 2 GB.
         channels:
           type: integer
           format: int32
