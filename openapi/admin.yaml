@@ -649,7 +649,7 @@ paths:
       description: |-
         Unauthenticated, and only while setup is not complete. Protected like `/setup/complete`: `X-BS-Setup-Code` unless loopback, same rate limit. Asks the setup helper (bs-setupd, root) to run one step and streams its log as NDJSON: lines `{"line": "..."}`, then `{"done": true, "ok": true|false, "error": "..."}`.
 
-        Steps: `install` (PostgreSQL and Redis, here or external, then the panel restarts out of setup mode), `local_node` (this server streams too), `security` (`firewall: true` turns the firewall and the panel lockdown on), `last` (the result and last log lines of the latest step, for a wizard whose stream was cut by the restart). The helper refuses everything once setup is done.
+        Steps: `install` (PostgreSQL and Redis, here or external, then the panel restarts out of setup mode), `assess` (the capacity test, ends with `capacity`), `local_node` (this server streams too), `security` (`firewall: true` turns the firewall and the panel lockdown on), `last` (the result and last log lines of the latest step, for a wizard whose stream was cut by the restart). The helper refuses everything once setup is done.
 
         Roles: `admin`.
       x-roles:
@@ -6284,6 +6284,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NodeCapacity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /nodes/{id}/port-speed:
+    put:
+      operationId: setNodePortSpeed
+      tags:
+      - Nodes
+      summary: Set the port speed of a server's hosting plan
+      description: |-
+        For when the speed test cannot run and the network card does not tell. The last capacity test is counted again
+        with this speed (nothing is measured) and stored in the node's `inventory.capacity`. The node's `max_clients`
+        follows, unless someone typed it by hand. Later tests keep this speed. `409 no_capacity_test` when the node has
+        no test yet.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                port_mbps:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  maximum: 400000
+                  examples:
+                  - 1000
+              required:
+              - port_mbps
+      responses:
+        '200':
+          description: The capacity counted again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeCapacity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -23017,10 +23069,12 @@ components:
       type: object
       description: |-
         What one machine can serve, from a test run on it: CPU, memory, free disk, network card and a speed test
-        against Cloudflare (speed.cloudflare.com). The standard numbers: 3 Mb/s per viewer and per channel downloaded,
-        50 MB of memory and 0.02 core per channel, 50 KB per viewer, about 1000 viewers per core, 20 % kept spare.
-        Memory for the system and bs-node is set aside first, and for the panel, PostgreSQL and Redis when they run
-        on the same machine. Disk for movies and the TV archive is not counted.
+        against Cloudflare (speed.cloudflare.com). It is an estimate. The standard numbers: 3 Mb/s per viewer and per
+        channel downloaded, 50 MB of memory and 0.01 core per channel, 50 KB per viewer (66 KB with the panel, PostgreSQL
+        and Redis on the same machine), about 1000 viewers per core, 20 % kept spare. Memory for the system and bs-node
+        is set aside first, and for the panel, PostgreSQL and Redis when they run on the same machine. The network
+        speed is the measured one, capped by `port_mbps` (or the card). When nothing tells, 1 Gb/s is assumed.
+        Disk for movies and the TV archive is not counted.
       properties:
         at:
           type: string
@@ -23034,10 +23088,19 @@ components:
         disk_free_bytes:
           type: integer
           format: int64
+          description: Free space on the root filesystem for bs-node, without the blocks kept for root.
+        disk_total_bytes:
+          type: integer
+          format: int64
+          description: Size of the root filesystem.
         link_mbps:
           type: integer
           format: int32
           description: Network card speed. Missing when unknown, common on virtual machines.
+        port_mbps:
+          type: integer
+          format: int32
+          description: Port speed of the hosting plan, typed by a person (setup wizard or `PUT /nodes/{id}/port-speed`). Wins over the card.
         down_mbps:
           type: number
           description: Measured download, 0 when the speed test did not run.
@@ -23126,6 +23189,14 @@ components:
             firewall:
               type: boolean
               description: For `security`.
+            port_mbps:
+              type: integer
+              format: int32
+              minimum: 0
+              maximum: 400000
+              description: For `assess` and `local_node`. The port speed of the hosting plan in Mb/s, typed by the person. The capacity test counts with it, and the local node keeps it.
+              examples:
+              - 1000
       required:
       - action
     SetupStepMessage:
