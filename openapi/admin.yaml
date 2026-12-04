@@ -847,7 +847,7 @@ paths:
                       - content
                       - proxied
                   remove:
-                    description: Web records (A, AAAA, CNAME) of the zone that setup deletes before writing its own. Mail (MX, TXT) and NS records stay.
+                    description: Web records (A, AAAA, CNAME) of the zone that setup deletes before writing its own, and redirects (type `REDIRECT`, name the rule expression or URL pattern, content the target) that would answer for these hosts. Mail (MX, TXT) and NS records stay.
                     type: array
                     items:
                       type: object
@@ -16490,9 +16490,11 @@ components:
           type: string
         result:
           type: string
+          description: '`removed` is a Cloudflare redirect (Redirect Rule or forwarding Page Rule, role `redirect`) that covered one of these hosts. `host` is then its expression or URL pattern. Role `standard_ports`: Origin Rules now pass ports 80 and 443 of the hosts in `host` (comma separated) to the panel ports.'
           enum:
           - synced
           - skipped
+          - removed
         reason:
           type: string
           enum:
@@ -16501,6 +16503,9 @@ components:
           - no_public_ip
         proxied:
           type: boolean
+        target:
+          type: string
+          description: Where the removed redirect sent people.
       required:
       - host
       - role
@@ -20868,6 +20873,9 @@ components:
             type: integer
             format: int32
           maxItems: 10
+        https_only:
+          type: boolean
+          description: Viewers that come over plain http are redirected to https, and play links are always https. Off accepts both.
         network_interface:
           type: string
           description: Interface whose traffic counts for bandwidth routing. Empty means all of them.
@@ -21772,6 +21780,9 @@ components:
             type: integer
             format: int32
           maxItems: 10
+        https_only:
+          type: boolean
+          description: Viewers that come over plain http are redirected to https, and play links are always https. Off accepts both.
         network_interface:
           type: string
           description: Interface whose traffic counts for bandwidth routing. Empty means all of them.
@@ -23873,7 +23884,7 @@ components:
               message:
                 type: string
                 examples:
-                - PostgreSQL 16.4
+                - PostgreSQL 18.1
             required:
             - name
             - ok
