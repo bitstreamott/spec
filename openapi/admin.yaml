@@ -132,6 +132,8 @@ tags:
   description: The signed in user.
 - name: Setup
   description: First run wizard.
+- name: Branding
+  description: The panel brand of the owner (name, logo, tone, login screen).
 - name: Users
   description: Admins, resellers, groups and credits.
 - name: Packages
@@ -8459,6 +8461,142 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /branding:
+    get:
+      operationId: getBranding
+      tags:
+      - Branding
+      summary: Get the panel brand
+      description: Public, used by the login screen. `support_contact` comes only for signed in callers.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+    patch:
+      operationId: updateBranding
+      tags:
+      - Branding
+      summary: Update the panel brand
+      description: |-
+        Sent fields only. `server_name` is `general.server_name`. `hue` is used when `tone` is `custom` and must be 0 to 359, outside 70 to 130.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandingUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /branding/assets/{kind}:
+    parameters:
+    - name: kind
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - logo
+        - mark
+        - background
+    get:
+      operationId: getBrandingAsset
+      tags:
+      - Branding
+      summary: Get a brand image
+      description: Public. The URL in `Branding` carries `?v=` with the file hash, so the answer is cached for a year. SVG comes with a restrictive Content-Security-Policy.
+      security: []
+      responses:
+        '200':
+          description: The image bytes.
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: uploadBrandingAsset
+      tags:
+      - Branding
+      summary: Upload a brand image
+      description: |-
+        Logo and mark: PNG, WebP, JPEG or SVG, up to 512 KB. Background: PNG, WebP or JPEG, up to 2 MB. The type is checked by the bytes.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      operationId: deleteBrandingAsset
+      tags:
+      - Branding
+      summary: Remove a brand image
+      description: 'Back to the default. Roles: `admin`. API key scopes: `settings:write`.'
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /settings:
     get:
       operationId: getSettings
@@ -23224,6 +23362,100 @@ components:
       - history
       - backups
       - monitoring
+    Branding:
+      type: object
+      required: [server_name, tone, hue, chroma, login_layout, login_title, login_tagline, login_button, login_notice, login_footer]
+      properties:
+        tone:
+          type: string
+          enum: [green, teal, blue, indigo, purple, wine, terracotta, graphite, custom]
+        hue:
+          type: integer
+          minimum: 0
+          maximum: 359
+          description: Hue shown (degrees). In updates, used when `tone` is `custom`; 70 to 130 is refused.
+        login_layout:
+          type: string
+          enum: [split, center, full]
+        login_title:
+          type: string
+          maxLength: 80
+          description: Empty means the service name.
+        login_tagline:
+          type: string
+          maxLength: 200
+          description: Text under the title.
+        login_button:
+          type: string
+          maxLength: 30
+          description: Empty means the translated "Sign in".
+        login_notice:
+          type: string
+          maxLength: 200
+          description: Short notice under the form.
+        login_footer:
+          type: string
+          maxLength: 120
+          description: Login footer. Empty means none.
+        support_contact:
+          type: string
+          maxLength: 200
+          description: Shown to resellers. Only for signed in callers.
+        server_name:
+          type: string
+        chroma:
+          type: number
+          description: 0 for graphite, 1 otherwise.
+        logo_url:
+          type: string
+          description: Relative to the panel base. Absent when none.
+        mark_url:
+          type: string
+        background_url:
+          type: string
+    BrandingUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        tone:
+          type: string
+          enum: [green, teal, blue, indigo, purple, wine, terracotta, graphite, custom]
+        hue:
+          type: integer
+          minimum: 0
+          maximum: 359
+          description: Hue shown (degrees). In updates, used when `tone` is `custom`; 70 to 130 is refused.
+        login_layout:
+          type: string
+          enum: [split, center, full]
+        login_title:
+          type: string
+          maxLength: 80
+          description: Empty means the service name.
+        login_tagline:
+          type: string
+          maxLength: 200
+          description: Text under the title.
+        login_button:
+          type: string
+          maxLength: 30
+          description: Empty means the translated "Sign in".
+        login_notice:
+          type: string
+          maxLength: 200
+          description: Short notice under the form.
+        login_footer:
+          type: string
+          maxLength: 120
+          description: Login footer. Empty means none.
+        support_contact:
+          type: string
+          maxLength: 200
+          description: Shown to resellers. Only for signed in callers.
+        server_name:
+          type: string
+          minLength: 1
+          maxLength: 128
     SettingsBackups:
       type: object
       properties:
