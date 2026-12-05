@@ -16680,7 +16680,7 @@ components:
           - reseller_on_admin_domain
           - admin_not_proxied
           - client_not_proxied
-          - streaming_proxied
+          - streaming_not_proxied
           - streaming_on_admin_domain
           - panel_origin_not_allowed
           - panel_url_exposes_control
@@ -18659,6 +18659,7 @@ components:
               type: array
               items:
                 type: string
+              description: 'Codes: `no_proxy_online`, `no_panel_record`, `no_proxy_enrolled`, `no_proxy_address`, and `control_ip <name> <type>` for a record that points to the panel IP.'
           required:
           - record
           - last_sync_at
@@ -18684,6 +18685,7 @@ components:
           type: array
           items:
             type: string
+          description: Same codes as the DNS status warnings.
       required:
       - record
       - addresses
