@@ -2,9 +2,8 @@
 
 This is the contract for the API that IPTV apps (TiviMate, IPTV Smarters, XCIPTV, OTT Navigator, Kodi PVR IPTV Simple, VLC and others) use. It is served by `bs-control` on the client port (8080 in development, 80/443 in production) at the root path, not under `/api/v1`.
 
-Real apps parse these responses with little tolerance, so the JSON field names, field order and **JSON types** below are the contract. Where XC_VM or the original Xtream Codes behaved inconsistently, this document picks one behaviour and says so (look for "Decision").
+Real apps parse these responses with little tolerance, so the JSON field names, field order and **JSON types** below are the contract. Where existing Xtream servers behaved inconsistently, this document picks one behaviour and says so (look for "Decision").
 
-Research notes behind this document: `docs/research/xcvm-spec.md` section 1.
 
 ## 0. General rules
 
@@ -19,7 +18,7 @@ Research notes behind this document: `docs/research/xcvm-spec.md` section 1.
 
 ### Base URL
 
-`{base}` below is `settings.general.client_url` (falls back to `panel_url`), always with an explicit port and a trailing slash, for example `http://tv.example.com:80/`. Decision: unlike XC_VM, we never build URLs from the request `Host` header (that allowed host header injection into playlists).
+`{base}` below is `settings.general.client_url` (falls back to `panel_url`), always with an explicit port and a trailing slash, for example `http://tv.example.com:80/`. Decision: we never build URLs from the request `Host` header (that allowed host header injection into playlists).
 
 ### Which lines may use the API
 
@@ -176,7 +175,7 @@ Covers live channels, created channels and radios (radios come after live channe
 
 | Field | Type | Value |
 |---|---|---|
-| `num` | integer | position. Decision: 1 based position of the item in the line's full ordered live list, stable across `category_id` filters and pages (XC_VM restarted at 1 in each response, which made channel numbers jump). |
+| `num` | integer | position. Decision: 1 based position of the item in the line's full ordered live list, stable across `category_id` filters and pages. |
 | `name` | string | stream name |
 | `stream_type` | string | `"live"`, `"created_live"` or `"radio_streams"` |
 | `stream_id` | integer | stream id |
@@ -192,7 +191,7 @@ Covers live channels, created channels and radios (radios come after live channe
 | `tv_archive_duration` | integer | days kept (1 to 30), `0` without catch-up |
 | `thumbnail` | string | `""` |
 
-Filter `category_id` (integer, `0` or empty means all). Pagination: `params[offset]` and `params[items_per_page]` slice the result **after** the category filter (decision: XC_VM sliced before filtering and returned short pages).
+Filter `category_id` (integer, `0` or empty means all). Pagination: `params[offset]` and `params[items_per_page]` slice the result **after** the category filter (decision: slicing before filtering returns short pages).
 
 ### 1.6 VodStream (get_vod_streams)
 
@@ -249,7 +248,7 @@ Filter `category_id` (integer, `0` or empty means all). Pagination: `params[offs
 
 ### 1.7 VodInfo (get_vod_info)
 
-When `vod_id` is not visible to the line or does not exist: `{"info":[],"movie_data":[]}` (decision: XC_VM returned only `{"info":[]}`; the extra empty key avoids null checks in apps).
+When `vod_id` is not visible to the line or does not exist: `{"info":[],"movie_data":[]}` (decision: the extra empty key avoids null checks in apps).
 
 ```json
 {
@@ -309,7 +308,7 @@ When `vod_id` is not visible to the line or does not exist: `{"info":[],"movie_d
 | `info.bitrate` | integer | kbps from ffprobe, `0` when unknown |
 | `info.rating` | number | two decimals at most |
 | `info.subtitles` | array | `{index: integer, language: string or null, title: string or null}` from ffprobe |
-| `info.video`, `info.audio` | object | ffprobe stream summary (`codec_name`, `width`, `height`, `channels`, ...), `{}` when not probed. Decision: kept (original Xtream sent them, XC_VM dropped them). |
+| `info.video`, `info.audio` | object | ffprobe stream summary (`codec_name`, `width`, `height`, `channels`, ...), `{}` when not probed. Decision: kept, as the original Xtream API sent them. |
 | `movie_data.*` | | as in VodStream; `year` is a string |
 
 ### 1.8 Series (get_series)
@@ -404,7 +403,7 @@ When `series_id` is not visible or does not exist: `[]`.
 |---|---|---|
 | `seasons[]` | array of object | one per season that has episodes: `air_date` string, `episode_count` integer, `id` integer (season id), `name` string, `overview` string, `season_number` integer, `cover` string, `cover_big` string |
 | `info` | object | same fields as a Series row without `num`, `stream_type`, `series_id` |
-| `episodes` | object | Decision: always a JSON object keyed by the season number as a string (`"0"` for specials), even when keys are contiguous from 0, and `{}` when there are no episodes. XC_VM switched to an array in that case and dropped the key when empty. |
+| `episodes` | object | Decision: always a JSON object keyed by the season number as a string (`"0"` for specials), even when keys are contiguous from 0, and `{}` when there are no episodes. |
 | `episodes[s][].id` | string | episode id (the stream id used in `/series/` URLs). String, as original Xtream. |
 | `episode_num` | integer | |
 | `title` | string | `{series title} - S{ss}E{ee} - {episode title}`, or without the last part when the episode has no title |
@@ -444,9 +443,9 @@ Row fields, in this order:
 | `has_archive` | integer 0 or 1: `1` for a finished programme inside the stored catch-up window (from the later of now minus the days kept and the oldest moment the archive node reports) | no | yes | no |
 
 - `id` is `"{stream_id}{start_unix}"`, unique per programme. `epg_id` is the EPG source id. `channel_id` is the XMLTV channel id.
-- Decision: `*_timestamp` fields are strings, as in original Xtream Codes (XC_VM emitted integers). Smarters and TiviMate parse both; several older apps only parse strings.
+- Decision: `*_timestamp` fields are strings, as in original Xtream Codes. Smarters and TiviMate parse both; several older apps only parse strings.
 - `get_short_epg`: programmes now airing or upcoming, at most `limit` per stream (default 4, maximum 50). Response `{"epg_listings":[...]}`.
-- `get_simple_data_table`: programmes from 24 hours ago up to the end of the guide. Decision: XC_VM returned the whole history. Response `{"epg_listings":[...]}`.
+- `get_simple_data_table`: programmes from 24 hours ago up to the end of the guide. Response `{"epg_listings":[...]}`.
 - `get_epg`: bare array of rows with integer `start`/`end`; `from_now=1` drops finished programmes.
 
 Example:
@@ -465,9 +464,9 @@ Paths: `/get.php?username=U&password=P&type=T&output=O[&key=K]` and `/playlist/U
 | `output` | `ts` (alias `mpegts`), `m3u8` (alias `hls`), `mpd` (alias `dash`: `.mpd` links for channels with DASH output, `.ts` for the others), `auto` (alias `none`): live links without extension, the player chooses and the server answers MPEG-TS by default. Any other value is treated as `auto`. | `auto` |
 | `key` | comma list of `live`, `created_live`, `radio_streams`, `movie`, `series` | everything |
 
-Other `type` values from XC_VM (Enigma2, dreambox, simple, octagon, ...) answer `400` in v1. `output=rtmp` is treated as `ts`.
+Other `type` values (Enigma2, dreambox, simple, octagon, ...) answer `400` in v1. `output=rtmp` is treated as `ts`.
 
-Errors are plain HTTP statuses with a one line text body and an `X-BS-Error` header with the code: `401 invalid_credentials`, `403 expired | disabled | banned | restricted | playlist_disabled | output_not_allowed`, `400 unknown_type`, `429 too_many_downloads` (more than 2 concurrent downloads per line), `503 maintenance` with `Retry-After`. Decision: XC_VM answered every case with an identical 404 page.
+Errors are plain HTTP statuses with a one line text body and an `X-BS-Error` header with the code: `401 invalid_credentials`, `403 expired | disabled | banned | restricted | playlist_disabled | output_not_allowed`, `400 unknown_type`, `429 too_many_downloads` (more than 2 concurrent downloads per line), `503 maintenance` with `Retry-After`. Decision: each case gets its own code, never one generic 404 page.
 
 Response headers:
 
@@ -519,12 +518,12 @@ Rules:
 - `group-title`: category name. Items without category get no `group-title` attribute.
 - Double quotes inside attribute values are replaced by `'`; line breaks in names are replaced by spaces.
 - Order: live and created channels, then radios, then movies, then series episodes (series in bouquet order, season and episode ascending). Within each kind, the line's bouquet order.
-- `key` selects kinds, in the fixed order above. Decision: `created_live` and `radio_streams` work on their own (XC_VM returned nothing for them because of a type filter bug); `live` includes created channels.
+- `key` selects kinds, in the fixed order above. Decision: `created_live` and `radio_streams` work on their own; `live` includes created channels.
 - Live URLs use the short form `{base}U/P/{id}.{ext}` with `ext` = `ts` or `m3u8` from `output`, or `{base}U/P/{id}` with no extension when `output` is missing or `auto`. Movie URLs `{base}movie/U/P/{id}.{container}`, episodes `{base}series/U/P/{id}.{container}`.
-- Username and password are percent encoded as path segments (RFC 3986) when they contain characters outside `A-Z a-z 0-9 - . _ ~`. Decision: XC_VM did not encode them and broke on `/`, `#` or `?`.
-- Catch-up channels (m3u_plus only) get `catchup="xc" catchup-days="N" catchup-source="{base}timeshift/U/P/{duration:60}/{utc}/{id}.ts" timeshift="N"`. `catchup="xc"` is what TiviMate, OTT Navigator and Kodi IPTV Simple read; `catchup-source` uses their placeholders (`{utc}` is Unix seconds, so no timezone guess); `timeshift=` is the XC_VM attribute for older apps.
+- Username and password are percent encoded as path segments (RFC 3986) when they contain characters outside `A-Z a-z 0-9 - . _ ~`. Without it, `/`, `#` or `?` break the link.
+- Catch-up channels (m3u_plus only) get `catchup="xc" catchup-days="N" catchup-source="{base}timeshift/U/P/{duration:60}/{utc}/{id}.ts" timeshift="N"`. `catchup="xc"` is what TiviMate, OTT Navigator and Kodi IPTV Simple read; `catchup-source` uses their placeholders (`{utc}` is Unix seconds, so no timezone guess); `timeshift=` is for older apps.
 - Adult categories keep their `group-title`. Lines with `hide_adult` do not get adult items at all.
-- `#EXT-X-SESSION-DATA` and `xc_vm-id` are not emitted.
+- `#EXT-X-SESSION-DATA` is not emitted.
 
 ## 3. xmltv.php
 
@@ -552,7 +551,7 @@ Document (standard XMLTV, one element per line):
 ```
 
 - Channels: one per distinct `xmltv_id` mapped to a visible live, created or radio stream. `display-name` is the stream name (what the user sees in the playlist), `icon` the stream logo when set.
-- Programmes: only of those channels (decision: XC_VM included every channel of the source), from 24 hours ago to the end of the guide, sorted by channel then start.
+- Programmes: only of those channels, from 24 hours ago to the end of the guide, sorted by channel then start.
 - Times: `YYYYMMDDHHMMSS ±HHMM` in the panel timezone. `lang` attribute only when known. Text is XML escaped.
 
 ## 4. Stream URLs
@@ -577,14 +576,14 @@ Document (standard XMLTV, one element per line):
 
 ### Catch-up (timeshift)
 
-- `{duration}` is minutes (capped at 30 days). `{start}` is `YYYY-MM-DD:HH-MM` or `YYYY-MM-DD:HH-MM-SS` (also `:SS`, `HH:MM`, a space instead of the first `:`), **read in the panel timezone** (`server_info.timezone`, general settings), as XC_VM did. Digits only is a Unix time (UTC).
+- `{duration}` is minutes (capped at 30 days). `{start}` is `YYYY-MM-DD:HH-MM` or `YYYY-MM-DD:HH-MM-SS` (also `:SS`, `HH:MM`, a space instead of the first `:`), **read in the panel timezone** (`server_info.timezone`, general settings). Digits only is a Unix time (UTC).
 - The range is clipped to the stored window (now minus `tv_archive_duration` days, up to now). Outside it, or for a channel without catch-up: `404` with `X-BS-Error: archive_unavailable`. Bad forms: `404 not_found`.
 - Same checks as live: credentials, blocks, bouquet membership, `allowed_outputs` (`ts` or `m3u8`), and one connection slot (same Lua reservation; the same line, IP and channel share one slot with live). Then `302` (or proxy) to the archive node with a play token that carries the range.
 - The archive node records copy only from its ring, about 10 s MPEG-TS segments cut at keyframes, in hourly files with an index. A node that does not run the channel pulls it through the server tree relay, never from the source.
 
 ### Adaptive HLS (master playlist)
 
-A live channel with qualities (`adaptive_variants` in the admin API, usually its DASH sub channels, XC_VM `adaptive_link`) answers `/live/U/P/{id}.m3u8` and `/U/P/{id}.m3u8` with a master playlist from the control itself: `200`, `Content-Type: application/vnd.apple.mpegurl`, `Cache-Control: no-store`, no slot. Copy only: every quality is a channel that already plays; nothing is transcoded.
+A live channel with qualities (`adaptive_variants` in the admin API, usually its DASH sub channels) answers `/live/U/P/{id}.m3u8` and `/U/P/{id}.m3u8` with a master playlist from the control itself: `200`, `Content-Type: application/vnd.apple.mpegurl`, `Cache-Control: no-store`, no slot. Copy only: every quality is a channel that already plays; nothing is transcoded.
 
 ```
 #EXTM3U
@@ -622,7 +621,7 @@ Node responses:
 - HLS: `Content-Type: application/vnd.apple.mpegurl`, relative segment URIs (`42.ts`), `#EXT-X-VERSION:3`, `#EXT-X-TARGETDURATION`, continuous `#EXT-X-MEDIA-SEQUENCE`, `#EXT-X-DISCONTINUITY` on source switches. Segments `video/mp2t`.
 - DASH: `Content-Type: application/dash+xml`, dynamic MPD with `SegmentTemplate` + `SegmentTimeline`, fMP4 segments `init-{rep}.m4s` and `chunk-{rep}-{n}.m4s` (`video/mp4`), `<BaseURL>/s/{token}/</BaseURL>` so the same manifest works in redirect and proxy mode. A cold start answers the first manifest in about 5 seconds (held up to 15, then `503` with `Retry-After: 2`). The token is bound to the format: a DASH token on a TS or HLS path, or the reverse, is `403`. Sessions, slots and bandwidth work as for HLS (timed sessions).
 - VOD: `200` or `206` with `Accept-Ranges: bytes`, `Content-Length`, `Content-Range`; `416` on bad ranges. Content types: mp4 and m4v `video/mp4`, mkv `video/x-matroska`, avi `video/x-msvideo`, ts `video/mp2t`, mov `video/quicktime`, others `application/octet-stream`.
-- VOD speed limit (XC_VM `vod_limit_perc` / `vod_bitrate_plus`), when `settings.streaming.vod_speed_limit` is on: the first `vod_limit_percent` (default 20) of the file goes at full speed, every byte past that offset at the content bitrate plus `vod_bitrate_plus` percent (default 60). The bitrate is the probe's, else file size / duration. It applies to movies, episodes and the catch-up `stream.ts` (bitrate from the recorded segments), not to catch-up HLS segments. A Range request past the offset is paced from its first byte, so seeking still works. Restreamer lines (`is_restreamer`) are never limited. The node keeps sendfile: it waits between whole sendfile calls of about 1/5 s of data.
+- VOD speed limit, when `settings.streaming.vod_speed_limit` is on: the first `vod_limit_percent` (default 20) of the file goes at full speed, every byte past that offset at the content bitrate plus `vod_bitrate_plus` percent (default 60). The bitrate is the probe's, else file size / duration. It applies to movies, episodes and the catch-up `stream.ts` (bitrate from the recorded segments), not to catch-up HLS segments. A Range request past the offset is paced from its first byte, so seeking still works. Restreamer lines (`is_restreamer`) are never limited. The node keeps sendfile: it waits between whole sendfile calls of about 1/5 s of data.
 
 `HEAD` on any stream URL: `200` with the `Content-Type` of the output, no body, no slot reserved.
 
@@ -646,7 +645,7 @@ Plain text body, `X-BS-Error` header with the code, `Cache-Control: no-store`.
 - `max_connections` per line. A slot is `pending` from the redirect until the node reports `session_start` (expires after 15 s), then `active` while heartbeats arrive (expires 30 s after the last one).
 - A new request for the same `(line, client IP, content id)` while a slot is alive reuses that slot (VOD seeks, reconnects, app probes).
 - When all slots are taken:
-  - `kick_oldest` (default, matches XC_VM): the new viewer is admitted and the oldest slot is closed, preferring the oldest slot from the same IP. The node drops that viewer.
+  - `kick_oldest` (default): the new viewer is admitted and the oldest slot is closed, preferring the oldest slot from the same IP. The node drops that viewer.
   - `reject`: `429 connection_limit`.
 - `active_cons` in player_api counts pending and active slots.
 - `direct` mode is not counted.
