@@ -2912,6 +2912,7 @@ paths:
           - ffmpeg
           enum:
           - ffmpeg
+          - llod_ffmpeg
           - llod
           - direct
       - name: epg
@@ -11602,6 +11603,59 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /logs/raw:
+    get:
+      operationId: getRawLog
+      tags:
+      - Logs
+      summary: Raw log file
+      description: 'The end of a raw log file, as written on disk. `access`: one line per request to the panel, admin API and client API (nginx combined format plus seconds taken and host), one file per day, kept 14 days, credentials in URLs masked. `postgres`: the log of the local PostgreSQL (rotated by the system). Lines are oldest first.
+
+
+        Roles: `admin`. API key scopes: `logs:read`.'
+      x-roles:
+      - admin
+      x-required-scopes:
+      - logs:read
+      parameters:
+      - name: source
+        in: query
+        schema:
+          type: string
+          enum: [access, postgres]
+          default: access
+      - name: file
+        in: query
+        description: One of `files`. Default the newest.
+        schema:
+          type: string
+      - name: lines
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 500
+      - name: q
+        in: query
+        description: Only lines that contain this text (case insensitive).
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RawLog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /logs/settings:
     get:
       operationId: getLogSettings
@@ -14367,6 +14421,29 @@ components:
       - body
       - author
       - created_at
+    RawLog:
+      type: object
+      required: [source, files, file, lines, problem]
+      properties:
+        source:
+          type: string
+          enum: [access, postgres]
+        files:
+          type: array
+          description: Readable files, newest first.
+          items:
+            type: string
+        file:
+          type: string
+          description: The file shown. Empty when there is none.
+        lines:
+          type: array
+          items:
+            type: string
+        problem:
+          type: string
+          enum: ['', none, no_permission]
+          description: '`none`: no file yet, or PostgreSQL runs on another server. `no_permission`: bs-control cannot read the PostgreSQL log (it needs the `adm` group).'
     LogsStatus:
       type: object
       properties:
@@ -15884,7 +15961,7 @@ components:
           maximum: 86400
         mode:
           type: string
-          enum: [ffmpeg, llod, direct]
+          enum: [ffmpeg, llod_ffmpeg, llod, direct]
         dash_output:
           type: string
           enum: ['off', 'on', all_qualities]
@@ -20083,11 +20160,13 @@ components:
           - ffmpeg
           enum:
           - ffmpeg
+          - llod_ffmpeg
           - llod
           - direct
         on_demand:
           type: boolean
           default: true
+          description: Ignored. Imported channels are always on demand.
         node_ids:
           type: array
           items:
@@ -23693,6 +23772,7 @@ components:
           - ffmpeg
           enum:
           - ffmpeg
+          - llod_ffmpeg
           - llod
           - direct
         default_on_demand:
@@ -24344,12 +24424,13 @@ components:
           format: int64
         mode:
           type: string
-          description: 'ffmpeg: ffmpeg copy (default). llod: Go relay without ffmpeg, HTTP MPEG-TS sources only, fastest to open. direct: clients
+          description: 'ffmpeg: ffmpeg copy (default). llod_ffmpeg: ffmpeg tuned to open fast (XC_VM llod=1), on demand only. llod: Go relay without ffmpeg (XC_VM llod=2), HTTP MPEG-TS sources only, fastest to open. direct: clients
             are redirected to the source, no limits or stats.'
           examples:
           - ffmpeg
           enum:
           - ffmpeg
+          - llod_ffmpeg
           - llod
           - direct
         on_demand:
@@ -24654,12 +24735,13 @@ components:
           format: int64
         mode:
           type: string
-          description: 'ffmpeg: ffmpeg copy (default). llod: Go relay without ffmpeg, HTTP MPEG-TS sources only, fastest to open. direct: clients
+          description: 'ffmpeg: ffmpeg copy (default). llod_ffmpeg: ffmpeg tuned to open fast (XC_VM llod=1), on demand only. llod: Go relay without ffmpeg (XC_VM llod=2), HTTP MPEG-TS sources only, fastest to open. direct: clients
             are redirected to the source, no limits or stats.'
           examples:
           - ffmpeg
           enum:
           - ffmpeg
+          - llod_ffmpeg
           - llod
           - direct
         on_demand:
@@ -25137,12 +25219,13 @@ components:
           format: int64
         mode:
           type: string
-          description: 'ffmpeg: ffmpeg copy (default). llod: Go relay without ffmpeg, HTTP MPEG-TS sources only, fastest to open. direct: clients
+          description: 'ffmpeg: ffmpeg copy (default). llod_ffmpeg: ffmpeg tuned to open fast (XC_VM llod=1), on demand only. llod: Go relay without ffmpeg (XC_VM llod=2), HTTP MPEG-TS sources only, fastest to open. direct: clients
             are redirected to the source, no limits or stats.'
           examples:
           - ffmpeg
           enum:
           - ffmpeg
+          - llod_ffmpeg
           - llod
           - direct
         on_demand:
