@@ -6631,6 +6631,90 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /connections/fingerprint:
+    post:
+      operationId: fingerprintConnections
+      tags:
+      - Connections
+      summary: Draw a fingerprint on live viewers
+      description: |-
+        Draws a text on the picture of the live viewers of one channel (`content_id`) or of some lines (`line_ids`), for 10 seconds, as XC_VM's fingerprint. Only those viewers get the re-encoded picture; then they get the plain copy again. Live TS and HLS viewers on a node only. `type`: `username` (the line's username), `session` (the first 8 characters of the connection id), `message` (the text in `message`).
+
+        Roles: `admin`. API key scopes: `connections:kill`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - connections:kill
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                line_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                content_id:
+                  type: integer
+                  format: int64
+                type:
+                  type: string
+                  enum:
+                  - username
+                  - session
+                  - message
+                message:
+                  type: string
+                  maxLength: 100
+                font_size:
+                  type: integer
+                  format: int32
+                  minimum: 8
+                  maximum: 200
+                font_color:
+                  type: string
+                  pattern: ^#[0-9a-fA-F]{6}$
+                x:
+                  type: integer
+                  format: int32
+                  minimum: 0
+                  maximum: 4000
+                y:
+                  type: integer
+                  format: int32
+                  minimum: 0
+                  maximum: 4000
+              required:
+              - type
+              - font_size
+              - font_color
+              - x
+              - y
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent:
+                    type: integer
+                    format: int32
+                    description: Connections that got the fingerprint.
+                required:
+                - sent
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /history/connections:
     get:
       operationId: listHistory
