@@ -18,7 +18,7 @@ Real apps parse these responses with little tolerance, so the JSON field names, 
 
 ### Base URL
 
-`{base}` below is `settings.general.client_url` (falls back to `panel_url`), always with an explicit port and a trailing slash, for example `http://tv.example.com:80/`. Decision: we never build URLs from the request `Host` header (that allowed host header injection into playlists).
+`{base}` below is `settings.general.client_url` (falls back to `panel_url`), with a trailing slash, for example `http://tv.example.com/`. The port is written only when it is not the scheme default (80 for http, 443 for https), for example `http://tv.example.com:8080/`; `server_info.port` and `https_port` always carry it. Decision: we never build URLs from the request `Host` header (that allowed host header injection into playlists).
 
 ### Which lines may use the API
 
@@ -649,6 +649,10 @@ Plain text body, `X-BS-Error` header with the code, `Cache-Control: no-store`.
   - `reject`: `429 connection_limit`.
 - `active_cons` in player_api counts pending and active slots.
 - `direct` mode is not counted.
+
+### 4.5 Images
+
+With `settings.general.cache_images` on (the default), image URLs in player_api, get.php and xmltv.php that point outside the panel (`stream_icon`, `cover`, `movie_image`, season covers, episode images, `tvg-logo`) become `{base}images/{md5}.{ext}`: `md5` of the original URL, `ext` from it (`.jpg` when unknown). `GET /images/{md5}.{ext}` serves the panel's copy. The first request downloads the original (an image of at most 10 MiB) and keeps it for good: a saved image is never fetched again. When the download fails the answer is `302` to the original. A hash that matches no catalog image is `404`. Series `backdrop_path` lists keep their original URLs.
 
 ## 5. What v1 does not serve
 
