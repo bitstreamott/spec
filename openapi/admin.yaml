@@ -6713,6 +6713,8 @@ paths:
       description: |-
         From Redis, near real time. Resellers see connections of lines in their tree.
 
+        `q` searches the line, content, IP, ISP name, ASN (`28573` or `AS28573`), country code, domain, server and user agent.
+
         Sortable fields: started_at, bytes_out, bitrate_kbps.
 
         Roles: `admin`, `reseller`. API key scopes: `connections:read`.
@@ -22348,6 +22350,9 @@ components:
           type: number
         disk:
           type: number
+        drops:
+          type: number
+          description: Network packets dropped per second (received and lost, receive overruns, transmit drops). Not reported by panel edges.
     Machine:
       type: object
       required:
@@ -22407,6 +22412,7 @@ components:
             - dr
             - dw
             - disk
+            - drops
         now:
           oneOf:
           - $ref: '#/components/schemas/MachinePoint'
@@ -24619,24 +24625,24 @@ components:
           default: connections
         vod_speed_limit:
           type: boolean
-          description: 'VOD speed limit. After vod_limit_percent of a movie, episode or
-            catch-up file, the node sends at the content bitrate plus vod_bitrate_plus percent. Restreamer lines are never limited.
-            Seeks work: a range past the limit is paced from its first byte. Default false.'
+          description: 'VOD speed limit. Each movie, episode or catch-up response sends its first vod_burst_mb at full speed,
+            then at most vod_max_mbps. A fixed cap: it needs no duration or bitrate, which provider data often gets wrong.
+            A seek is a new response with its own burst. Restreamer lines and direct source items are never limited. Default false.'
           default: false
-        vod_limit_percent:
+        vod_max_mbps:
           type: integer
           format: int32
-          minimum: 0
-          maximum: 100
-          description: Percent of the file sent at full speed before the limit starts.
-          default: 20
-        vod_bitrate_plus:
-          type: integer
-          format: int32
-          minimum: 0
+          minimum: 1
           maximum: 1000
-          description: Percent above the content bitrate allowed after the limit starts.
-          default: 60
+          description: Most megabits per second per response after the burst.
+          default: 10
+        vod_burst_mb:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1024
+          description: Megabytes of each response sent at full speed, so the video starts and seeks fast.
+          default: 30
         restreamer_bypass_proxy:
           type: boolean
           description: Off by default, so restreamer lines go through the proxy like any line. When on, they play straight from a node that requires a proxy.
