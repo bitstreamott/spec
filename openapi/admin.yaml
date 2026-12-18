@@ -5371,6 +5371,46 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /sync/sources/{id}/added:
+    get:
+      operationId: listSyncSourceAdded
+      tags:
+      - Imports
+      summary: What the last sync created
+      description: |-
+        Items the last run of the source created: channels, movies, series and episodes that carry the source and were created while that run ran. Oldest first, at most 1000; `total` counts all. Removed items are only counted in `last_job.result.removed`.
+
+        Roles: `admin`. API key scopes: `streams:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:write
+      - vod:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SyncAddedItem'
+                  total:
+                    type: integer
+                required:
+                - data
+                - total
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /sync/groups:
     post:
       operationId: listSyncGroups
@@ -19418,6 +19458,37 @@ components:
           - integer
           - 'null'
           format: int64
+    SyncAddedItem:
+      type: object
+      required:
+      - kind
+      - id
+      - name
+      - category
+      - created_at
+      properties:
+        kind:
+          type: string
+          enum:
+          - live
+          - radio
+          - created
+          - movie
+          - series
+          - episode
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: For an episode, the series name with season and episode (S01E02) and its title.
+        category:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
     SyncSource:
       type: object
       required:
