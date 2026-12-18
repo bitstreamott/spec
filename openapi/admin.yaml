@@ -23781,6 +23781,16 @@ components:
           - 62
           format: int32
           readOnly: true
+        delivery:
+          type: array
+          description: 'How its episodes reach the player, each way once: proxy (a server relays the file, direct stream), direct (the player opens the source, direct source), local (a file on a storage server). Empty without episodes.'
+          items:
+            type: string
+            enum:
+            - proxy
+            - direct
+            - local
+          readOnly: true
         created_at:
           type: string
           description: When the record was created.
