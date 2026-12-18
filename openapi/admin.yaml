@@ -6524,6 +6524,15 @@ paths:
         in: query
         schema:
           type: string
+      - name: output
+        in: query
+        description: Only sessions in this format.
+        schema:
+          type: string
+          enum:
+          - ts
+          - hls
+          - dash
       - name: country_code
         in: query
         schema:
@@ -6773,6 +6782,11 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: host
+        in: query
+        description: Only sessions on this domain (the host the player asked the server for).
+        schema:
+          type: string
       - name: ip
         in: query
         schema:
@@ -9228,6 +9242,95 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /cloudflare/prepare:
+    post:
+      operationId: prepareCloudflare
+      tags:
+      - Cloudflare
+      summary: Test Cloudflare and add missing domains
+      description: |-
+        Run before saving the domains plan or a server's domains. It tests the saved key, then makes sure each host has its domain in Cloudflare and in `cloudflare.domains`. A domain the account does not have is added to it and stays `pending` until the registrar points at its name servers. `node_id` marks a streaming host: the domain then covers that server. Without a saved key it answers `connected: false` and changes nothing. Errors: `400 cloudflare_token_invalid`, `400 cloudflare_zone_refused`, `502 cloudflare_unreachable`.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hosts:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    properties:
+                      host:
+                        type: string
+                        examples:
+                        - s1.example.com
+                      node_id:
+                        type: integer
+                        format: int64
+                        description: The server this streaming host belongs to. Empty or 0 for panel, API and client hosts.
+                    required:
+                    - host
+              required:
+              - hosts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connected:
+                    type: boolean
+                    description: A Cloudflare key is saved.
+                  pending:
+                    type: array
+                    description: Domains waiting for their name servers at the registrar.
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                          examples:
+                          - example.com
+                        status:
+                          type: string
+                          examples:
+                          - pending
+                        name_servers:
+                          type: array
+                          items:
+                            type: string
+                      required:
+                      - name
+                      - status
+                      - name_servers
+                required:
+                - connected
+                - pending
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: Cloudflare could not be reached (`cloudflare_unreachable`) or failed (`cloudflare_error`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /panel-edges:
     get:
       operationId: listPanelEdges
@@ -17061,6 +17164,11 @@ components:
           type: string
           examples:
           - TiviMate/4.7.0
+        host:
+          type: string
+          description: Domain the player asked the server for, without the port. Empty for sessions from older servers.
+          examples:
+          - s1.example.com
         started_at:
           type: string
           description: RFC 3339 timestamp in UTC.
@@ -17953,12 +18061,15 @@ components:
                 - license_unregistered
                 - node_near_clients
                 - node_near_bandwidth
+                - domain_failing
                 examples:
                 - node_offline
               params:
                 type: object
                 description: |-
-                  Values for the translated text (name, count, nodes, lines). `node_near_clients` and `node_near_bandwidth`
+                  Values for the translated text (name, count, nodes, lines). `domain_failing` carries name (the node),
+                  domain and reason (`viewers`: many viewers could not reach the server through it; `check`: the
+                  periodic DNS and HTTPS check failed). The domain is left out for 30 minutes. `node_near_clients` and `node_near_bandwidth`
                   carry name, the current value, max and pct: they fire at 80 % of the node's `max_clients` or of the upload
                   its capacity test measured (critical from 100 %). They only warn: nothing is refused.
                 additionalProperties:
@@ -18924,6 +19035,11 @@ components:
           description: ASN organization from the current GeoIP database.
         user_agent:
           type: string
+        host:
+          type: string
+          description: Domain the player asked the server for, without the port. Empty for sessions from older servers.
+          examples:
+          - s1.example.com
         output:
           type: string
           examples:
@@ -23780,8 +23896,18 @@ components:
       properties:
         ip_check:
           type: string
+          description: Binds each live, radio and catch-up link to the IP that opened it.
           examples:
           - prefix
+          enum:
+          - prefix
+          - 'off'
+          - exact
+        ip_check_vod:
+          type: string
+          description: The same check for movies and episodes. Off by default.
+          examples:
+          - 'off'
           enum:
           - prefix
           - 'off'
