@@ -9024,6 +9024,12 @@ paths:
                   type: boolean
                 auto_sync:
                   type: boolean
+                domains:
+                  type: array
+                  maxItems: 20
+                  description: The whole domain list, replacing the saved one. Saving adds `<prefix>.<domain>` to every server a domain covers and removes it from servers it no longer covers.
+                  items:
+                    $ref: '#/components/schemas/CloudflareDomain'
               minProperties: 1
       responses:
         '200':
@@ -16915,9 +16921,47 @@ components:
           type: string
           examples:
           - ''
+        domains:
+          type: array
+          description: Cloudflare domains the panel uses. Before a list is saved it holds the one zone of `zone_id`, covering the panel and every server. `zone_id` and `zone_name` follow the first domain with `panel`.
+          items:
+            $ref: '#/components/schemas/CloudflareDomain'
       required:
       - token_set
       - auto_sync
+    CloudflareDomain:
+      type: object
+      description: One Cloudflare zone of the account. Each host is synced in the domain it ends with (the longest match).
+      properties:
+        zone_id:
+          type: string
+          examples:
+          - 023e105f4ecef8ad9ca31a8372d0c353
+        name:
+          type: string
+          readOnly: true
+          description: Zone name, read from Cloudflare.
+          examples:
+          - example.com
+        panel:
+          type: boolean
+          description: Panel, API, reseller panel and client hosts may use this domain.
+        servers:
+          type: string
+          enum:
+          - all
+          - none
+          - some
+          description: Servers that get `<prefix>.<domain>`, where prefix is the first label of the server's public host (`s1` of `s1.example.com`). `some` uses `node_ids`.
+        node_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+      required:
+      - zone_id
+      - panel
+      - servers
     Connection:
       type: object
       properties:
