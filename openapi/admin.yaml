@@ -11761,6 +11761,87 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /tmdb/review/ai:
+    get:
+      operationId: getTmdbAiReview
+      tags:
+      - TMDB
+      summary: State of the AI review
+      description: |-
+        `available` is true when AI is turned on with an API key, so the panel offers the action only then. `job` is the last run (kept 24 hours) or null.
+
+        Roles: `admin`. API key scopes: `vod:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - vod:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available:
+                    type: boolean
+                  job:
+                    oneOf:
+                    - $ref: '#/components/schemas/TmdbAiReviewJob'
+                    - type: 'null'
+                required:
+                - available
+                - job
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: startTmdbAiReview
+      tags:
+      - TMDB
+      summary: Let the AI resolve the review queue
+      description: |-
+        Sends the review items that have candidates to the configured AI model, 20 at a time, and applies a candidate only when the model is sure and the candidate is in the item's list. Items it is not sure about stay in the queue. It never marks "none of these". Runs in the background, one at a time; poll the GET for progress. Each applied match is audited as `<kind>.tmdb_review` with `by: ai`. The provider is billed on the owner's AI account.
+
+        Roles: `admin`. API key scopes: `vod:write`, `ai:use`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - vod:write
+      - ai:use
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - movie
+                  - series
+                  description: Only this kind. Empty or missing reviews both.
+      responses:
+        '202':
+          description: Started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TmdbAiReviewJob'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`ai_not_configured`, `ai_review_running` or `nothing_to_review`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /movies/{id}/tmdb-refresh:
     post:
       operationId: refreshMovieTmdb
@@ -15478,6 +15559,52 @@ components:
           type: integer
           format: int32
           description: Link this TMDB title before refreshing. Omit to use the saved one.
+    TmdbAiReviewJob:
+      type: object
+      required:
+      - status
+      - kind
+      - total
+      - done
+      - matched
+      - error
+      - started_at
+      - finished_at
+      properties:
+        status:
+          type: string
+          enum:
+          - running
+          - done
+          - failed
+        kind:
+          type:
+          - string
+          - 'null'
+          enum:
+          - movie
+          - series
+          - null
+        total:
+          type: integer
+          description: Items sent to the AI (review items with candidates).
+        done:
+          type: integer
+        matched:
+          type: integer
+          description: Items the AI resolved.
+        error:
+          type:
+          - string
+          - 'null'
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
     TmdbReviewItem:
       type: object
       properties:
