@@ -2870,7 +2870,8 @@ paths:
       description: |-
         Live channels (kind live). Radios and created channels have their own lists; every other `/streams/{id}/...` action works for all three kinds.
 
-        Sortable fields: position, name, id, created_at, clients.
+        Sortable fields: position, name, id, created_at, clients, uptime. `uptime` lists the newest on air first and `-uptime` the oldest;
+        channels off air come last either way.
 
         Roles: `admin`. API key scopes: `streams:read`.
       x-roles:
@@ -3947,6 +3948,8 @@ paths:
                   type: integer
                   format: int64
                   description: Defaults to the first online node.
+                network:
+                  $ref: '#/components/schemas/SourceNetwork'
       responses:
         '200':
           description: OK
@@ -26090,6 +26093,12 @@ components:
           examples:
           - 4800
           format: int32
+        uptime_s:
+          type: integer
+          description: Seconds on air (the longest across servers). Absent when off air.
+          examples:
+          - 3900
+          format: int64
       required:
       - state
       - color
@@ -26297,6 +26306,32 @@ components:
           examples:
           - 52428800
           format: int64
+    SourceNetwork:
+      type: object
+      description: How the server reaches this source. Every field is optional; all empty uses the system defaults. Not used for DASH
+        sources.
+      properties:
+        proxy:
+          type: string
+          description: Upstream proxy, `http://`, `https://`, `socks5://` (names resolved here) or `socks5h://` (names resolved by the
+            proxy). `user:password@` is allowed.
+          examples:
+          - socks5://user:pass@10.0.0.1:1080
+        bind:
+          type: string
+          description: Local IP address, or interface name, the connection leaves from. An interface uses its first address.
+          examples:
+          - eth1
+        dns:
+          type: string
+          description: DNS server, IP with an optional port (53 by default).
+          examples:
+          - 1.1.1.1
+        doh:
+          type: string
+          description: DNS over HTTPS URL. Not together with `dns`.
+          examples:
+          - https://cloudflare-dns.com/dns-query
     StreamSource:
       type: object
       properties:
@@ -26346,6 +26381,8 @@ components:
           examples:
           - ''
           maxLength: 128
+        network:
+          $ref: '#/components/schemas/SourceNetwork'
         last_status:
           type: string
           examples:
