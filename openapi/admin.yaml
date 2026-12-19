@@ -3188,7 +3188,7 @@ paths:
       - Created channels
       summary: Create a createdChannel
       description: |-
-        Fails with `400 incompatible_items` and the offending item ids when items do not share codec parameters.
+        Items of different formats are saved. Run `POST /created-channels/precheck` to find them.
 
         Roles: `admin`. API key scopes: `streams:write`.
       x-roles:
@@ -3216,6 +3216,66 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /created-channels/precheck:
+    post:
+      operationId: precheckCreatedChannel
+      tags:
+      - Created channels
+      summary: Check the items of a 24/7 channel
+      description: |-
+        Probes the items that have no exact length yet (all of them with `refresh`) on a server and stores the result. Reports items whose
+        format differs from the one most items use, items that could not be read and items with no known length. Never blocks a save. Up to
+        200 items are probed per call; the rest come back as `not_checked`.
+
+        The channel plays as if on air since its last list change: on each start it opens the item and the second the clock points to. That
+        needs the exact length of every item.
+
+        Roles: `admin`. API key scopes: `streams:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - items
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/CreatedChannelItem'
+                refresh:
+                  type: boolean
+                  description: Probe every item again.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_duration_ms:
+                    type: integer
+                    format: int64
+                    examples:
+                    - 86400000
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatedChannelPrecheckItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /created-channels/{id}:
@@ -17883,10 +17943,61 @@ components:
       required:
       - name
       - items
+    CreatedChannelPrecheckItem:
+      type: object
+      properties:
+        movie_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        episode_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        title:
+          type: string
+        duration_ms:
+          type: integer
+          format: int64
+          description: Exact length, 0 when unknown.
+        video_codec:
+          type: string
+          examples:
+          - h264
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+        audio_codec:
+          type: string
+          examples:
+          - aac
+        channels:
+          type: integer
+          format: int32
+        sample_rate:
+          type: integer
+          format: int32
+        issue:
+          type: string
+          description: Empty when fine. `different` (format is not the one most items use), `failed` (could not be read), `no_duration`,
+            `not_checked`.
+          enum:
+          - ''
+          - different
+          - failed
+          - no_duration
+          - not_checked
+        error:
+          type: string
     CreatedChannelItem:
       type: object
-      description: Exactly one of movie_id or episode_id. Items must share codec parameters (checked with ffprobe), or the channel breaks at the
-        switch.
+      description: Exactly one of movie_id or episode_id. Items should share codec parameters, or the channel can break at the switch. `POST
+        /created-channels/precheck` checks them.
       properties:
         movie_id:
           type:
@@ -23529,6 +23640,13 @@ components:
           examples:
           - 5400
           format: int32
+        duration_ms:
+          type: integer
+          description: Exact length of a movie or episode file in milliseconds. Only on VOD probes. 24/7 channels use it to know where the
+            schedule stands.
+          examples:
+          - 5400250
+          format: int64
         llod_compatible:
           type: boolean
           description: Source is HTTP MPEG-TS, so llod mode can be used.
