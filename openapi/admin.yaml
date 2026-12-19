@@ -2894,12 +2894,14 @@ paths:
           format: int64
       - name: health
         in: query
-        description: Filter by health color.
+        description: Filter by health color. `live` is on air from any source (the summary's online count). `backup` is on air from a backup source.
         schema:
           type: string
           examples:
-          - green
+          - live
           enum:
+          - live
+          - backup
           - green
           - yellow
           - red
@@ -6472,6 +6474,13 @@ paths:
       - $ref: '#/components/parameters/Id'
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PerPage'
+      - name: stream_ids
+        in: query
+        description: Only these channels, comma separated (up to 500).
+        schema:
+          type: string
+          examples:
+          - 7,12,40
       - name: state
         in: query
         schema:
