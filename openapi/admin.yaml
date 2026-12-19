@@ -16613,6 +16613,13 @@ components:
           type: boolean
         priority_backup:
           type: boolean
+        hot_standby:
+          type: boolean
+        hot_standby_schedule:
+          type: array
+          maxItems: 28
+          items:
+            $ref: '#/components/schemas/StandbyWindow'
         is_adult:
           type: boolean
         custom_sid:
@@ -25511,6 +25518,19 @@ components:
             true.
           examples:
           - true
+        hot_standby:
+          type: boolean
+          description: Warm backup. The node keeps a second source running and switches to it at once when the source on air stops
+            sending media, without waiting for the stall limit. The channel then stays on that source. Uses twice the provider
+            connections and input bandwidth. Needs at least two sources. Default false.
+          examples:
+          - false
+        hot_standby_schedule:
+          type: array
+          maxItems: 28
+          description: Weekly time ranges, in the panel timezone, when the warm backup runs. Empty means always.
+          items:
+            $ref: '#/components/schemas/StandbyWindow'
         adaptive_variants:
           type: array
           items:
@@ -25822,6 +25842,19 @@ components:
             true.
           examples:
           - true
+        hot_standby:
+          type: boolean
+          description: Warm backup. The node keeps a second source running and switches to it at once when the source on air stops
+            sending media, without waiting for the stall limit. The channel then stays on that source. Uses twice the provider
+            connections and input bandwidth. Needs at least two sources. Default false.
+          examples:
+          - false
+        hot_standby_schedule:
+          type: array
+          maxItems: 28
+          description: Weekly time ranges, in the panel timezone, when the warm backup runs. Empty means always.
+          items:
+            $ref: '#/components/schemas/StandbyWindow'
         adaptive_variants:
           type: array
           items:
@@ -25926,6 +25959,39 @@ components:
       required:
       - data
       - meta
+    StandbyWindow:
+      type: object
+      required:
+      - days
+      - from
+      - to
+      properties:
+        days:
+          type: array
+          minItems: 1
+          maxItems: 7
+          description: Weekdays, 0 is Sunday.
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+          examples:
+          - - 1
+            - 2
+            - 3
+            - 4
+            - 5
+        from:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          examples:
+          - '18:00'
+        to:
+          type: string
+          description: End, exclusive. A value not after from crosses midnight; equal to from means the whole day. 24:00 is allowed.
+          pattern: ^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$
+          examples:
+          - '23:30'
     StreamNodeStats:
       type: object
       properties:
@@ -25993,6 +26059,21 @@ components:
             keeps up.
           examples:
           - 0.82
+        standby:
+          type: string
+          enum:
+          - ready
+          - mismatch
+          - starting
+          - no_slot
+          description: 'Warm backup state. ready: playing in the background. mismatch: playing, but with another codec or picture size
+            than the source on air. starting: connecting. no_slot: the provider account has no free connection. Absent when the warm
+            backup is off or outside its hours.'
+        standby_source_position:
+          type: integer
+          description: Position of the warm backup source. Absent when there is none.
+          examples:
+          - 1
         video_codec:
           type: string
           description: Video codec of the running program (ffmpeg name). Empty when unknown or the node is older.
@@ -26306,6 +26387,19 @@ components:
             true.
           examples:
           - true
+        hot_standby:
+          type: boolean
+          description: Warm backup. The node keeps a second source running and switches to it at once when the source on air stops
+            sending media, without waiting for the stall limit. The channel then stays on that source. Uses twice the provider
+            connections and input bandwidth. Needs at least two sources. Default false.
+          examples:
+          - false
+        hot_standby_schedule:
+          type: array
+          maxItems: 28
+          description: Weekly time ranges, in the panel timezone, when the warm backup runs. Empty means always.
+          items:
+            $ref: '#/components/schemas/StandbyWindow'
         adaptive_variants:
           type:
           - array
