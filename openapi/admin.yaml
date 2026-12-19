@@ -1751,7 +1751,7 @@ paths:
       description: |-
         Resellers see lines owned by themselves and their sub-resellers.
 
-        Sortable fields: id, username, exp_date, created_at, last_activity_at, max_connections.
+        Sortable fields: id, username, exp_date, created_at, last_activity_at, max_connections. Default `-id` (newest first).
 
         Roles: `admin`, `reseller`. API key scopes: `lines:read`.
       x-roles:
@@ -18580,6 +18580,8 @@ components:
       - lines_active
       - streams_online
       - streams_offline
+      - created_online
+      - created_offline
       - bandwidth
       properties:
         generated_at:
@@ -18603,13 +18605,25 @@ components:
           - integer
           - 'null'
           format: int64
-          description: Same as dashboard totals.streams_running.
+          description: Live channels and radios on air, 24/7 channels not included. Same as dashboard totals.streams_running.
         streams_offline:
           type:
           - integer
           - 'null'
           format: int64
-          description: Streams not playing (down, stalled, retrying). Same as dashboard totals.streams_error.
+          description: Live channels and radios not playing (down, stalled, retrying), 24/7 channels not included. Same as dashboard totals.streams_error.
+        created_online:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 24/7 channels on air. Same as dashboard totals.created_running.
+        created_offline:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 24/7 channels not playing. Same as dashboard totals.created_error.
         bandwidth:
           type:
           - object
@@ -18762,6 +18776,18 @@ components:
               type: integer
               examples:
               - 6
+              format: int64
+            created_running:
+              type: integer
+              description: 24/7 channels on air (not counted in streams_running).
+              examples:
+              - 12
+              format: int64
+            created_error:
+              type: integer
+              description: 24/7 channels not playing (not counted in streams_error).
+              examples:
+              - 0
               format: int64
             movies:
               type: integer
