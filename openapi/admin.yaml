@@ -5436,6 +5436,40 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /sync/sources/{id}/balance:
+    post:
+      operationId: balanceSyncSource
+      tags:
+      - Imports
+      summary: Check the accounts of a source now
+      description: |-
+        For a source with `xtream_multi`. Each account is read through `player_api` (status, expiry, connections). Items of an expired, disabled or unreachable account move to working accounts. An account at 80 % or more of its connections gives its busiest items to accounts with room. The check runs on its own every `balance_interval_min` minutes; this puts it first in line. The result lands in `last_balance`.
+
+        Roles: `admin`. API key scopes: `streams:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:write
+      - vod:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '202':
+          description: Queued.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`sync_not_multi`: the source does not use several Xtream accounts.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /sync/sources/{id}/added:
     get:
       operationId: listSyncSourceAdded
@@ -10383,6 +10417,14 @@ paths:
         description: Admins only. Every key of every user.
         schema:
           type: boolean
+      - name: kind
+        in: query
+        description: Only keys of this kind.
+        schema:
+          type: string
+          enum:
+          - native
+          - legacy
       responses:
         '200':
           description: OK
@@ -10543,6 +10585,7 @@ paths:
       summary: Rotate an API key secret
       description: |-
         Issues a new secret with the same prefix id, scopes and settings. The old secret stops working after `grace_seconds`.
+        A legacy key gets a new 32 character key.
 
         Roles: `admin`, `reseller`. API key scopes: `apikeys:write`.
       x-roles:
@@ -10580,6 +10623,107 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /legacy-api:
+    get:
+      operationId: getLegacyApi
+      tags:
+      - API keys
+      summary: Legacy API (XUI / XC_VM compatible)
+      description: |-
+        State of the legacy API: whether it answers, its access code, the base URLs to give to XUI clients
+        (`<url>?api_key=<legacy key>&action=<action>`), the `legacy:*` scopes a legacy key can hold and the actions it serves.
+        The access code is separate from the panel's and is created on first read. The wire protocol is in legacy-api.md.
+
+        Roles: `admin`, `reseller`. API key scopes: `apikeys:read`.
+      x-roles:
+      - admin
+      - reseller
+      x-required-scopes:
+      - apikeys:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegacyApi'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateLegacyApi
+      tags:
+      - API keys
+      summary: Turn the legacy API on or off
+      description: |-
+        Off: requests to the legacy code get the same blank page as any unknown path. Keys are kept. Bearer token only.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+              required:
+              - enabled
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegacyApi'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /legacy-api/rotate-code:
+    post:
+      operationId: rotateLegacyApiCode
+      tags:
+      - API keys
+      summary: New legacy access code
+      description: |-
+        Replaces the legacy access code at once. The old URL stops working; clients need the new one. Keys are kept.
+        Bearer token only.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegacyApi'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /audit-log:
@@ -15898,6 +16042,15 @@ components:
           - 42
           format: int64
           readOnly: true
+        kind:
+          type: string
+          description: |-
+            `native`: a `bsk_` key for this API (/api/v1). `legacy`: a 32 character key for the legacy API (XUI / XC_VM
+            compatible, see GET /legacy-api and legacy-api.md). Each kind works only on its own API.
+          enum:
+          - native
+          - legacy
+          readOnly: true
         prefix:
           type: string
           examples:
@@ -15945,7 +16098,9 @@ components:
           type: array
           items:
             type: string
-          description: Must be a subset of your own permissions.
+          description: |-
+            Must be a subset of your own permissions. Legacy keys take `legacy:*` scopes (GET /legacy-api lists them);
+            each one needs the native scopes behind it, and some are for admins or the owner only.
           examples:
           - - lines:read
             - lines:write
@@ -15979,6 +16134,70 @@ components:
       - created_at
       - name
       - scopes
+      - kind
+    LegacyApi:
+      type: object
+      description: The legacy API (XUI / XC_VM compatible admin API).
+      properties:
+        enabled:
+          type: boolean
+          description: The legacy API answers. Turned on by the first legacy key.
+        access_code:
+          type: string
+          description: First path segment of the legacy API, separate from the panel access code.
+          examples:
+          - k3v9q2m8x1pa
+        urls:
+          type: array
+          items:
+            type: string
+            examples:
+            - https://panel.example.com/k3v9q2m8x1pa/
+          description: Base URLs to give to XUI clients (API host first, then the panel host when different).
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/LegacyScope'
+        actions:
+          type: array
+          items:
+            type: string
+            examples:
+            - create_line
+          description: The XUI actions served.
+      required:
+      - enabled
+      - access_code
+      - urls
+      - scopes
+      - actions
+    LegacyScope:
+      type: object
+      description: A permission of a legacy key.
+      properties:
+        name:
+          type: string
+          examples:
+          - legacy:lines:write
+        description:
+          type: string
+        native_scopes:
+          type: array
+          items:
+            type: string
+          description: Native scopes it acts with. The key owner must hold them all.
+        admin_only:
+          type: boolean
+          description: Only admins may put it on a key.
+        sensitive:
+          type: boolean
+          description: Only the owner or roles:delegate may put it on a key.
+      required:
+      - name
+      - description
+      - native_scopes
+      - admin_only
+      - sensitive
     ApiKeyCreate:
       type: object
       description: Fields accepted when creating a ApiKey. Omitted optional fields take the defaults shown.
@@ -15988,11 +16207,22 @@ components:
           examples:
           - Billing integration
           maxLength: 100
+        kind:
+          type: string
+          description: |-
+            `legacy` creates a key for the legacy API (XUI / XC_VM compatible). Its scopes are `legacy:*` names from GET
+            /legacy-api, it cannot sign requests, and the first legacy key turns the legacy API on.
+          enum:
+          - native
+          - legacy
+          default: native
         scopes:
           type: array
           items:
             type: string
-          description: Must be a subset of your own permissions.
+          description: |-
+            Must be a subset of your own permissions. Legacy keys take `legacy:*` scopes (GET /legacy-api lists them);
+            each one needs the native scopes behind it, and some are for admins or the owner only.
           examples:
           - - lines:read
             - lines:write
@@ -16026,7 +16256,7 @@ components:
         properties:
           key:
             type: string
-            description: 'Full key, shown once: bsk_<prefix>_<secret>.'
+            description: 'Full key, shown once: bsk_<prefix>_<secret>, or 32 letters and digits for a legacy key.'
             examples:
             - bsk_a1b2c3d4_Q2xvdWQgc2VjcmV0IGtleSBleGFtcGxl
         required:
@@ -16056,7 +16286,9 @@ components:
           type: array
           items:
             type: string
-          description: Must be a subset of your own permissions.
+          description: |-
+            Must be a subset of your own permissions. Legacy keys take `legacy:*` scopes (GET /legacy-api lists them);
+            each one needs the native scopes behind it, and some are for admins or the owner only.
           examples:
           - - lines:read
             - lines:write
@@ -19721,6 +19953,22 @@ components:
           - integer
           - 'null'
           format: int64
+        xtream_multi:
+          type: boolean
+          default: false
+          description: Several accounts on the same Xtream panel. Needs an Xtream URL. Items are spread across the accounts by active connections, and items of a failed account move to working ones.
+        balance_interval_min:
+          type: integer
+          minimum: 5
+          maximum: 1440
+          default: 60
+          description: Minutes between account checks when `xtream_multi` is on. Apart from the sync `times`.
+        accounts:
+          type: array
+          maxItems: 100
+          description: Accounts on the host of `url` (only the user and password differ). The account of `url` is always added. Leave out to keep the saved accounts; a list replaces them, matched by username.
+          items:
+            $ref: '#/components/schemas/SyncSourceAccountInput'
     SyncAddedItem:
       type: object
       required:
@@ -19767,6 +20015,9 @@ components:
       - node_ids
       - bouquet_ids
       - created_at
+      - xtream_multi
+      - balance_interval_min
+      - accounts
       properties:
         id:
           type: integer
@@ -19842,6 +20093,169 @@ components:
         created_at:
           type: string
           format: date-time
+        xtream_multi:
+          type: boolean
+        balance_interval_min:
+          type: integer
+          minimum: 5
+          maximum: 1440
+        balance_requested_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Set by a check request until the check runs.
+        last_balance_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_balance:
+          oneOf:
+          - $ref: '#/components/schemas/SyncBalance'
+          - type: 'null'
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncSourceAccount'
+    SyncSourceAccountInput:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 255
+        password:
+          type: string
+          minLength: 1
+          maxLength: 255
+    SyncSourceAccount:
+      type: object
+      description: One account of an `xtream_multi` source with what the last check read. The items it serves are those whose URL holds its user and password.
+      required:
+      - id
+      - username
+      - password
+      - status
+      - exp_date
+      - active_cons
+      - max_connections
+      - items
+      - checked_at
+      - failed_at
+      - error
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        password:
+          type: string
+          description: Shown to admins, like the source URL that holds credentials too. Stored encrypted.
+        status:
+          type: string
+          enum:
+          - unknown
+          - ok
+          - failed
+          description: '`unknown` until the first check.'
+        exp_date:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        active_cons:
+          type:
+          - integer
+          - 'null'
+          description: Connections in use, as the provider reports them.
+        max_connections:
+          type:
+          - integer
+          - 'null'
+          description: 0 means unlimited.
+        items:
+          type: integer
+          description: Items of the source using this account.
+        checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        failed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When it started failing. Cleared once it works again.
+        error:
+          type: string
+          enum:
+          - ''
+          - unreachable
+          - login_refused
+          - disabled
+          - expired
+    SyncBalance:
+      type: object
+      description: Last account check of an `xtream_multi` source.
+      required:
+      - at
+      - accounts
+      - working
+      - moved
+      - moves
+      - error
+      properties:
+        at:
+          type: string
+          format: date-time
+        accounts:
+          type: integer
+        working:
+          type: integer
+        moved:
+          type: integer
+          description: Items that changed account.
+        moves:
+          type: array
+          description: The first 100 moves.
+          items:
+            type: object
+            required:
+            - kind
+            - id
+            - from
+            - to
+            - reason
+            properties:
+              kind:
+                type: string
+                enum:
+                - stream
+                - movie
+                - episode
+              id:
+                type: integer
+                format: int64
+              from:
+                type: string
+                description: Username. Empty when the item used no account of the source.
+              to:
+                type: string
+              reason:
+                type: string
+                enum:
+                - account_failed
+                - no_account
+                - near_limit
+        error:
+          type: string
+          description: '`not_xtream` or `internal`; empty when the check ran.'
     Job:
       type: object
       properties:
