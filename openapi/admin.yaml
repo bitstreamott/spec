@@ -1998,16 +1998,16 @@ paths:
                   line:
                     $ref: '#/components/schemas/Line'
                   credits_charged:
-                    type: integer
+                    type: number
                     examples:
                     - 3
-                    format: int64
+                    multipleOf: 0.01
                   owner_credits:
-                    type: integer
+                    type: number
                     description: Owner balance after the charge.
                     examples:
                     - 247
-                    format: int64
+                    multipleOf: 0.01
                 required:
                 - line
                 - credits_charged
@@ -7585,7 +7585,7 @@ paths:
       - Security
       summary: Tailscale status
       description: |-
-        Whether this server is on a tailnet (read from its network interfaces) and the panel addresses over Tailscale. They open the panel without the access code. Turn admin only access on or off with `security.admin_tailscale_only`.
+        Whether Tailscale is installed and connected on this server, its login link when it waits for one, and the panel addresses over Tailscale. They open the panel without the access code. Turn admin only access on or off with `security.admin_tailscale_only`.
 
         Roles: `admin`. API key scopes: `security:read`.
       x-roles:
@@ -7603,6 +7603,84 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /security/tailscale/install:
+    post:
+      operationId: installTailscale
+      tags:
+      - Security
+      summary: Install Tailscale
+      description: |-
+        Runs the official Tailscale installer on the panel server, in the background; `installing` stays true until it ends. Owner only, signed in to the panel, with the password and a 2FA code. Answers the Tailscale state (fields of `TailscaleStatus` from the setup helper).
+
+        Roles: `admin`. API key scopes: `security:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - security:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TailscaleAction'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TailscaleStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The setup helper refused or failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /security/tailscale/login:
+    post:
+      operationId: loginTailscale
+      tags:
+      - Security
+      summary: Connect Tailscale
+      description: |-
+        Starts `tailscale up` (server DNS and routes untouched) and answers `auth_url`: open it and approve to add the server to the tailnet. Already connected: answers the state. Owner only, signed in to the panel, with the password and a 2FA code. Answers the Tailscale state (fields of `TailscaleStatus` from the setup helper).
+
+        Roles: `admin`. API key scopes: `security:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - security:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TailscaleAction'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TailscaleStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The setup helper refused or failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /security/blocked-ips:
     get:
       operationId: listBlockedIps
@@ -14948,14 +15026,14 @@ components:
         user:
           $ref: '#/components/schemas/LogUserRef'
         delta:
-          type: integer
-          format: int64
+          type: number
+          multipleOf: 0.01
         balance_before:
           type: integer
           format: int64
         balance_after:
-          type: integer
-          format: int64
+          type: number
+          multipleOf: 0.01
         reason:
           type: string
         actor:
@@ -15001,9 +15079,9 @@ components:
           format: int64
         credits:
           type:
-          - integer
+          - number
           - 'null'
-          format: int64
+          multipleOf: 0.01
         details:
           type:
           - object
@@ -18394,12 +18472,12 @@ components:
       type: object
       properties:
         amount:
-          type: integer
+          type: number
           description: Positive adds credits, negative removes. For resellers this is a transfer from their own balance to a sub-reseller (or
             back, when negative).
           examples:
           - 100
-          format: int64
+          multipleOf: 0.01
         note:
           type: string
           description: Shown in the ledger.
@@ -18417,18 +18495,18 @@ components:
           - 5
           format: int64
         credits:
-          type: integer
+          type: number
           examples:
           - 350
-          format: int64
+          multipleOf: 0.01
         actor_credits:
           type:
-          - integer
+          - number
           - 'null'
           description: Caller balance after a reseller transfer; null for admins.
           examples:
           - 900
-          format: int64
+          multipleOf: 0.01
       required:
       - user_id
       - credits
@@ -18439,15 +18517,15 @@ components:
           type: integer
           format: int64
         delta:
-          type: integer
+          type: number
           examples:
           - -3
-          format: int64
+          multipleOf: 0.01
         balance_after:
-          type: integer
+          type: number
           examples:
           - 347
-          format: int64
+          multipleOf: 0.01
         reason:
           type: string
           examples:
@@ -18707,12 +18785,12 @@ components:
               format: int32
             credits:
               type:
-              - integer
+              - number
               - 'null'
               description: Caller credits (resellers).
               examples:
               - 250
-              format: int64
+              multipleOf: 0.01
             open_tickets:
               type: integer
               examples:
@@ -21732,11 +21810,11 @@ components:
           - - lines:read
             - lines:write
         credits:
-          type: integer
+          type: number
           description: Credit balance. Always 0 for admins, who do not spend credits.
           examples:
           - 250
-          format: int64
+          multipleOf: 0.01
         totp_enabled:
           type: boolean
           examples:
@@ -23638,21 +23716,21 @@ components:
           examples:
           - P1D
         trial_credits:
-          type: integer
+          type: number
           examples:
           - 0
-          format: int64
+          multipleOf: 0.01
         official_duration:
           type: string
           description: ISO 8601 duration added on create and on each renewal.
           examples:
           - P1M
         official_credits:
-          type: integer
+          type: number
           description: Credits charged per official create or renewal.
           examples:
           - 1
-          format: int64
+          multipleOf: 0.01
         max_connections:
           type: integer
           examples:
@@ -23730,21 +23808,21 @@ components:
           examples:
           - P1D
         trial_credits:
-          type: integer
+          type: number
           examples:
           - 0
-          format: int64
+          multipleOf: 0.01
         official_duration:
           type: string
           description: ISO 8601 duration added on create and on each renewal.
           examples:
           - P1M
         official_credits:
-          type: integer
+          type: number
           description: Credits charged per official create or renewal.
           examples:
           - 1
-          format: int64
+          multipleOf: 0.01
         max_connections:
           type: integer
           examples:
@@ -23830,21 +23908,21 @@ components:
           examples:
           - P1D
         trial_credits:
-          type: integer
+          type: number
           examples:
           - 0
-          format: int64
+          multipleOf: 0.01
         official_duration:
           type: string
           description: ISO 8601 duration added on create and on each renewal.
           examples:
           - P1M
         official_credits:
-          type: integer
+          type: number
           description: Credits charged per official create or renewal.
           examples:
           - 1
-          format: int64
+          multipleOf: 0.01
         max_connections:
           type: integer
           examples:
@@ -24380,11 +24458,11 @@ components:
           examples:
           - false
         subreseller_price:
-          type: integer
+          type: number
           description: Credits charged to create a sub-reseller.
           examples:
           - 0
-          format: int64
+          multipleOf: 0.01
         allow_change_bouquets:
           type: boolean
           description: May edit bouquets of a line beyond the package.
@@ -27460,11 +27538,11 @@ components:
           format: int64
           readOnly: true
         credits:
-          type: integer
+          type: number
           description: Credit balance.
           examples:
           - 250
-          format: int64
+          multipleOf: 0.01
           readOnly: true
         totp_enabled:
           type: boolean
@@ -27553,7 +27631,7 @@ components:
         panel_login:
           type: boolean
           default: true
-          description: Off means the account exists for the legacy XUI API (Sigma) and its lines but cannot sign in to the panel (login and sessions answer `403 panel_login_disabled`). Only admins change it, only for resellers.
+          description: Off means the account exists for the legacy XUI API and its lines but cannot sign in to the panel (login and sessions answer `403 panel_login_disabled`). Only admins change it, only for resellers.
         locale:
           type: string
           examples:
@@ -27674,7 +27752,7 @@ components:
         panel_login:
           type: boolean
           default: true
-          description: Off means the account exists for the legacy XUI API (Sigma) and its lines but cannot sign in to the panel (login and sessions answer `403 panel_login_disabled`). Only admins change it, only for resellers.
+          description: Off means the account exists for the legacy XUI API and its lines but cannot sign in to the panel (login and sessions answer `403 panel_login_disabled`). Only admins change it, only for resellers.
         locale:
           type: string
           examples:
@@ -27981,7 +28059,7 @@ components:
         panel_login:
           type: boolean
           default: true
-          description: Off means the account exists for the legacy XUI API (Sigma) and its lines but cannot sign in to the panel (login and sessions answer `403 panel_login_disabled`). Only admins change it, only for resellers.
+          description: Off means the account exists for the legacy XUI API and its lines but cannot sign in to the panel (login and sessions answer `403 panel_login_disabled`). Only admins change it, only for resellers.
         locale:
           type: string
           examples:
@@ -27999,6 +28077,27 @@ components:
     TailscaleStatus:
       type: object
       properties:
+        helper:
+          type: boolean
+          description: The setup helper (bs-setupd) answered. Without it the panel only reads the network interfaces and cannot install or connect.
+        installed:
+          type: boolean
+        installing:
+          type: boolean
+          description: The installer runs in the background. Ask again in a few seconds.
+        install_error:
+          type: string
+        state:
+          type: string
+          description: Tailscale backend state, for example NeedsLogin, Starting, Running, Stopped.
+          examples:
+          - Running
+        auth_url:
+          type: string
+          description: Open it and approve with the Tailscale account to add this server to the tailnet.
+        name:
+          type: string
+          description: MagicDNS name.
         connected:
           type: boolean
           description: The server has a Tailscale address.
@@ -28021,15 +28120,31 @@ components:
           type: boolean
           description: Same as `security.admin_tailscale_only`.
       required:
+      - helper
+      - installed
+      - installing
       - connected
       - ips
       - panel_urls
       - you_on_tailscale
       - admin_only
+    TailscaleAction:
+      type: object
+      description: Owner only, with the password and a 2FA code.
+      properties:
+        password:
+          type: string
+          writeOnly: true
+        totp_code:
+          type: string
+          writeOnly: true
+      required:
+      - password
+      - totp_code
     PanelImportRequest:
       type: object
       description: 'Migrate from the MySQL database of an XUI panel. Runs inside the request and answers the finished job. Available today: `users`
-        (resellers; admins are skipped, existing usernames are skipped and never changed, credits are rounded down, sub-resellers keep their owner).
+        (resellers; admins are skipped, existing usernames are skipped and never changed, credits keep two decimals, sub-resellers keep their owner).
         Resellers keep their XUI password for one sign in and must then choose a new one (`Me.password_change_required`). Other include items
         are listed in `result.not_available`; with only those the job fails and nothing changes. The result is `{users: {found, created, admins_skipped,
         skipped: [{username, reason}], credits, group_id, sample}}`; reason is `exists`, `invalid_username` or `unknown_password_format`.' 
@@ -28095,7 +28210,7 @@ components:
         panel_login:
           type: boolean
           default: true
-          description: The migrated resellers may sign in to this panel. Off keeps them for the legacy API (Sigma) and their lines only.
+          description: The migrated resellers may sign in to this panel. Off keeps them for the legacy API and their lines only.
       required:
       - host
       - database
