@@ -10200,7 +10200,7 @@ paths:
       - AI
       summary: Update AI provider settings
       description: |-
-        The key is tested with a tiny request before saving.
+        The key is tested with a tiny request before saving. When the provider refuses that request for another reason than the key (an unknown model, a wrong URL), the answer is `422 ai_request_rejected` with the provider's message.
 
         Roles: `admin`. API key scopes: `settings:write`.
       x-roles:
@@ -10226,6 +10226,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          description: The provider refused the test request (`ai_request_rejected`); the message says why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /ai/explain:
