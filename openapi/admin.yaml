@@ -777,7 +777,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '502':
+        '503':
           description: Cloudflare could not be reached (`cloudflare_unreachable`) or failed (`cloudflare_error`).
           content:
             application/json:
@@ -877,7 +877,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '502':
+        '503':
           description: Cloudflare could not be reached (`cloudflare_unreachable`) or failed (`cloudflare_error`).
           content:
             application/json:
@@ -926,7 +926,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '502':
+        '503':
           description: Cloudflare (`cloudflare_unreachable`, `cloudflare_error`) or the license server (`license_server_unreachable`, `license_rejected`) could not be used. Nothing was created; try again.
           content:
             application/json:
@@ -5461,7 +5461,7 @@ paths:
                         type: string
         '400':
           $ref: '#/components/responses/BadRequest'
-        '502':
+        '503':
           description: '`source_unreachable`: the source could not be read.'
           content:
             application/json:
@@ -6173,7 +6173,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '502':
+        '503':
           description: The SSH server could not be reached (`ssh_unreachable`).
           content:
             application/json:
@@ -9606,7 +9606,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '502':
+        '503':
           description: Cloudflare could not be reached (`cloudflare_unreachable`) or failed (`cloudflare_error`).
           content:
             application/json:
@@ -9799,7 +9799,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-        '502':
+        '503':
           description: Cloudflare returned an error (cloudflare_error).
           content:
             application/json:
@@ -10639,7 +10639,7 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '502':
+        '503':
           description: The license server could not be reached (`license_server_unreachable`) or refused (`license_rejected`).
           content:
             application/json:
