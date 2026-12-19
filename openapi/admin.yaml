@@ -24819,7 +24819,7 @@ components:
           minimum: 1
           maximum: 30
           description: Channels with a warm backup reach viewers this many seconds late, so a switch lands before they run out of
-            picture. A larger value covers sources that send long blocks. Applies at once. Default 4.
+            picture. A larger value covers sources that send long blocks. Applies at once. Default 8.
           examples:
           - 4
           format: int32
@@ -25541,7 +25541,7 @@ components:
           description: Warm backup. The node keeps a second source running and switches to it at once when the source on air stops
             sending media, without waiting for the stall limit. The channel then stays on that source. Uses twice the provider
             connections and input bandwidth. Needs at least two sources. The channel then runs all the time (on_demand is ignored) and viewers get
-            it 4 seconds late, so a switch lands before they run out of picture. Default false.
+            it late by streaming.warm_backup_delay_seconds (default 8), so a switch lands before they run out of picture. Default false.
           examples:
           - false
         hot_standby_schedule:
@@ -25866,7 +25866,7 @@ components:
           description: Warm backup. The node keeps a second source running and switches to it at once when the source on air stops
             sending media, without waiting for the stall limit. The channel then stays on that source. Uses twice the provider
             connections and input bandwidth. Needs at least two sources. The channel then runs all the time (on_demand is ignored) and viewers get
-            it 4 seconds late, so a switch lands before they run out of picture. Default false.
+            it late by streaming.warm_backup_delay_seconds (default 8), so a switch lands before they run out of picture. Default false.
           examples:
           - false
         hot_standby_schedule:
@@ -26412,7 +26412,7 @@ components:
           description: Warm backup. The node keeps a second source running and switches to it at once when the source on air stops
             sending media, without waiting for the stall limit. The channel then stays on that source. Uses twice the provider
             connections and input bandwidth. Needs at least two sources. The channel then runs all the time (on_demand is ignored) and viewers get
-            it 4 seconds late, so a switch lands before they run out of picture. Default false.
+            it late by streaming.warm_backup_delay_seconds (default 8), so a switch lands before they run out of picture. Default false.
           examples:
           - false
         hot_standby_schedule:
