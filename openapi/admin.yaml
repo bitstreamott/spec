@@ -24814,6 +24814,24 @@ components:
           examples:
           - 30
           format: int32
+        warm_backup_delay_seconds:
+          type: integer
+          minimum: 1
+          maximum: 30
+          description: Channels with a warm backup reach viewers this many seconds late, so a switch lands before they run out of
+            picture. A larger value covers sources that send long blocks. Applies at once. Default 4.
+          examples:
+          - 4
+          format: int32
+        warm_backup_min_pause_ms:
+          type: integer
+          minimum: 500
+          maximum: 20000
+          description: Shortest pause of new video, in milliseconds, that switches a warm backup channel to its backup. Sources
+            that send in blocks get a longer limit learned from their normal pauses. Default 2000.
+          examples:
+          - 2000
+          format: int32
         default_user_agent:
           type: string
           examples:
