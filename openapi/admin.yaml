@@ -25832,7 +25832,7 @@ components:
             that backlog at once, so the player starts without waiting. 0: the newest keyframe. The ring of every channel keeps this plus
             about one GOP (shared by all viewers).'
           examples:
-          - 4
+          - 10
           format: int32
         restreamer_prebuffer_seconds:
           type: integer
@@ -25841,6 +25841,47 @@ components:
           description: The same for restreamer lines, small so they stay close to live.
           examples:
           - 1
+          format: int32
+        on_demand_start_wait_seconds:
+          type: integer
+          minimum: 3
+          maximum: 120
+          description: How long a viewer waits for a stopped on demand channel to start before getting an error.
+          examples:
+          - 15
+          format: int32
+        slow_client_queue_mb:
+          type: integer
+          minimum: 1
+          maximum: 256
+          description: How far one live TS viewer may fall behind (megabytes queued) before it skips to live.
+          examples:
+          - 16
+          format: int32
+        slow_client_stall_seconds:
+          type: integer
+          minimum: 5
+          maximum: 600
+          description: How long a live TS viewer's connection may accept no data before it is cut.
+          examples:
+          - 60
+          format: int32
+        default_probe_size:
+          type: integer
+          minimum: 0
+          maximum: 50000000
+          description: 'ffmpeg probesize in bytes for channels that set none. 0: automatic (a fast probe, and a bigger one
+            once when the audio is missing).'
+          examples:
+          - 0
+          format: int32
+        default_analyze_duration_ms:
+          type: integer
+          minimum: 0
+          maximum: 30000
+          description: 'ffmpeg analyzeduration in milliseconds for channels that set none. 0: automatic.'
+          examples:
+          - 0
           format: int32
         hls_segment_seconds:
           type: integer
