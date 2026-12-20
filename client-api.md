@@ -96,6 +96,7 @@ Field order as listed. Types are exact.
   },
   "server_info": {
     "version": "1.0.0",
+    "type": "Bitstream",
     "url": "tv.example.com",
     "port": "80",
     "https_port": "443",
@@ -123,6 +124,7 @@ Field order as listed. Types are exact.
 | `user_info.max_connections` | string | e.g. `"1"` |
 | `user_info.allowed_output_formats` | array of string | the line `allowed_outputs` mapped to `"m3u8"`, `"ts"` and `"mpd"`, in that order. `mpd` only when the line allows DASH; each channel must also have DASH output on. Decision: never reports `"rtmp"` (not supported) and never reports formats the stream URLs would refuse. |
 | `server_info.version` | string | always `"1.0.0"`. Decision: the real build is never shown to players, so it cannot be used to pick an attack. |
+| `server_info.type` | string | always `"Bitstream"` |
 | `server_info.url` | string | host part of `client_url`, no scheme, no port |
 | `server_info.port` | string | HTTP port of `client_url` (`"80"` by default) |
 | `server_info.https_port` | string | HTTPS port (`"443"` by default) |
