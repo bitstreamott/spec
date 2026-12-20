@@ -13948,6 +13948,9 @@ paths:
                           - 'null'
                         enabled:
                           type: boolean
+                        on_demand:
+                          type: boolean
+                          description: Live, radio and 24/7 only. The channel starts when the first viewer opens it.
                       required: [id, name, detail, enabled]
                   meta:
                     $ref: '#/components/schemas/PageMeta'
