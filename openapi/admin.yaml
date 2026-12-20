@@ -3168,6 +3168,18 @@ paths:
       - $ref: '#/components/parameters/NodeIdQ'
       - $ref: '#/components/parameters/EnabledQ'
       - $ref: '#/components/parameters/BouquetIdQ'
+      - name: health
+        in: query
+        description: Filter by health color, as on /streams. `live` is on air.
+        schema:
+          type: string
+          enum:
+          - live
+          - backup
+          - green
+          - yellow
+          - red
+          - grey
       responses:
         '200':
           description: OK
@@ -3807,6 +3819,69 @@ paths:
       summary: Restart a stream
       description: |-
         Restarts with the primary source. Viewers on TS see a short gap; HLS viewers get a discontinuity.
+
+        Roles: `admin`. API key scopes: `streams:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NodeTarget'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        node_id:
+                          type: integer
+                          format: int64
+                        accepted:
+                          type: boolean
+                        error:
+                          type: string
+                        code:
+                          type: string
+                          description: error as a code to translate.
+                          enum:
+                          - not_assigned
+                          - node_offline
+                          - node_error
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`no_nodes`: the stream is not assigned to any node yet.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /streams/{id}/switch-standby:
+    post:
+      operationId: switchStreamStandby
+      tags:
+      - Streams
+      summary: Put the warm backup on air
+      description: |-
+        Channels with a warm backup (hot_standby): the backup source goes on air now, without a gap. The channel stays on it and the source that was on air becomes the warm backup, so the same call switches back. A node with no backup ready answers `accepted: false`.
 
         Roles: `admin`. API key scopes: `streams:write`.
       x-roles:
