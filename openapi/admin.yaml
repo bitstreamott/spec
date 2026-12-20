@@ -6977,6 +6977,12 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: series_id
+        in: query
+        description: Only viewers of an episode of this series.
+        schema:
+          type: integer
+          format: int64
       - name: owner_id
         in: query
         schema:
