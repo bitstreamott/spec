@@ -1,6 +1,6 @@
-# Legacy API (XUI / XC_VM compatible)
+# Legacy API (XUI compatible)
 
-The legacy API lets software written for the XUI.one and XC_VM admin API, such as billing panels, work with Bitstream
+The legacy API lets software written for the XUI.one admin API, such as billing panels, work with Bitstream
 without changes. It accepts the same URLs, parameters and actions and answers with the same envelopes, column names and
 value formats. It covers the actions these clients use in practice, not the whole XUI API.
 
@@ -8,7 +8,7 @@ New integrations should use the native admin API (`openapi/admin.yaml`).
 
 ## Turning it on
 
-1. In the panel, open Security, API keys and create a key of the kind "Legacy (XUI / XC_VM)". Pick its permissions,
+1. In the panel, open Security, API keys and create a key of the kind "Legacy (XUI)". Pick its permissions,
    and optionally its allowed IPs and an expiry date. The key is shown once.
 2. The first legacy key turns the legacy API on. `GET /api/v1/legacy-api` returns the access code and the base URLs.
 3. Give the client the base URL and the key, as you would for XUI.

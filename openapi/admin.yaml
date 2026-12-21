@@ -10971,7 +10971,7 @@ paths:
       operationId: getLegacyApi
       tags:
       - API keys
-      summary: Legacy API (XUI / XC_VM compatible)
+      summary: Legacy API (XUI compatible)
       description: |-
         State of the legacy API: whether it answers, its access code, the base URLs to give to XUI clients
         (`<url>?api_key=<legacy key>&action=<action>`), the `legacy:*` scopes a legacy key can hold and the actions it serves.
@@ -16533,7 +16533,7 @@ components:
         kind:
           type: string
           description: |-
-            `native`: a `bsk_` key for this API (/api/v1). `legacy`: a 32 character key for the legacy API (XUI / XC_VM
+            `native`: a `bsk_` key for this API (/api/v1). `legacy`: a 32 character key for the legacy API (XUI
             compatible, see GET /legacy-api and legacy-api.md). Each kind works only on its own API.
           enum:
           - native
@@ -16625,7 +16625,7 @@ components:
       - kind
     LegacyApi:
       type: object
-      description: The legacy API (XUI / XC_VM compatible admin API).
+      description: The legacy API (XUI compatible admin API).
       properties:
         enabled:
           type: boolean
@@ -16698,7 +16698,7 @@ components:
         kind:
           type: string
           description: |-
-            `legacy` creates a key for the legacy API (XUI / XC_VM compatible). Its scopes are `legacy:*` names from GET
+            `legacy` creates a key for the legacy API (XUI compatible). Its scopes are `legacy:*` names from GET
             /legacy-api, it cannot sign requests, and the first legacy key turns the legacy API on.
           enum:
           - native
