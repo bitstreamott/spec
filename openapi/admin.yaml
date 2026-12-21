@@ -1779,6 +1779,23 @@ paths:
           - expiring
           - online
           - trial
+      - name: kind
+        in: query
+        description: '`restreamer` lists restreamer lines only, `client` the other lines. Combines with `status`.'
+        schema:
+          type: string
+          enum:
+          - restreamer
+          - client
+      - name: live
+        in: query
+        description: 'Live connections now. `online`: at least one. `offline`: none. `full`: every screen in use (live connections at or above max_connections). Combines with `status`.'
+        schema:
+          type: string
+          enum:
+          - online
+          - offline
+          - full
       - name: owner_id
         in: query
         description: Lines of this owner.
