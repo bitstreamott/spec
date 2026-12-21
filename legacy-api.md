@@ -10,11 +10,14 @@ New integrations should use the native admin API (`openapi/admin.yaml`).
 
 1. In the panel, open Security, API keys and create a key of the kind "Legacy (XUI)". Pick its permissions,
    and optionally its allowed IPs and an expiry date. The key is shown once.
-2. The first legacy key turns the legacy API on. `GET /api/v1/legacy-api` returns the access code and the base URLs.
-3. Give the client the base URL and the key, as you would for XUI.
+2. The first legacy key turns the legacy API on. Each legacy key gets its own access code (`access_code` on the key).
+   Its URL is one of the hosts from `GET /api/v1/legacy-api` plus that code: `https://<panel host>/<access code>/`.
+3. Give the client that URL and the key, as you would for XUI.
 
-The legacy access code is separate from the panel access code. An admin can replace it (`POST /api/v1/legacy-api/rotate-code`)
-or turn the legacy API off (`PATCH /api/v1/legacy-api`). While it is off, the legacy URL answers like any unknown path.
+Each access code is separate from the panel access code, and a key works only under its own code. You can give one key
+a new code (`POST /api/v1/api-keys/{id}/rotate-code`): its old URL stops at once and the other keys are not touched.
+An admin can also turn the whole legacy API off (`PATCH /api/v1/legacy-api`). While it is off, every legacy URL answers
+like any unknown path.
 
 ## Requests
 

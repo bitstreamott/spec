@@ -10966,6 +10966,43 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /api-keys/{id}/rotate-code:
+    post:
+      operationId: rotateApiKeyCode
+      tags:
+      - API keys
+      summary: New access code for a legacy key
+      description: |-
+        Gives a legacy key a new access code at once. The old URL stops working for this key; the key itself stays the same.
+        Other keys keep their codes. 409 for native keys and revoked keys. Bearer token only.
+
+        Roles: `admin`, `reseller`. API key scopes: `apikeys:write`.
+      x-roles:
+      - admin
+      - reseller
+      x-required-scopes:
+      - apikeys:write
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /legacy-api:
     get:
       operationId: getLegacyApi
@@ -10973,9 +11010,9 @@ paths:
       - API keys
       summary: Legacy API (XUI compatible)
       description: |-
-        State of the legacy API: whether it answers, its access code, the base URLs to give to XUI clients
-        (`<url>?api_key=<legacy key>&action=<action>`), the `legacy:*` scopes a legacy key can hold and the actions it serves.
-        The access code is separate from the panel's and is created on first read. The wire protocol is in legacy-api.md.
+        State of the legacy API: whether it answers, the hosts it answers on, the `legacy:*` scopes a legacy key can hold and
+        the actions it serves. Each legacy key has its own access code (ApiKey `access_code`): its URL is
+        `<url><access_code>/?api_key=<legacy key>&action=<action>`. The wire protocol is in legacy-api.md.
 
         Roles: `admin`, `reseller`. API key scopes: `apikeys:read`.
       x-roles:
@@ -11002,7 +11039,7 @@ paths:
       - API keys
       summary: Turn the legacy API on or off
       description: |-
-        Off: requests to the legacy code get the same blank page as any unknown path. Keys are kept. Bearer token only.
+        Off: requests to any legacy access code get the same blank page as any unknown path. Keys are kept. Bearer token only.
 
         Roles: `admin`. API key scopes: `settings:write`.
       x-roles:
@@ -11031,36 +11068,6 @@ paths:
                 $ref: '#/components/schemas/LegacyApi'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /legacy-api/rotate-code:
-    post:
-      operationId: rotateLegacyApiCode
-      tags:
-      - API keys
-      summary: New legacy access code
-      description: |-
-        Replaces the legacy access code at once. The old URL stops working; clients need the new one. Keys are kept.
-        Bearer token only.
-
-        Roles: `admin`. API key scopes: `settings:write`.
-      x-roles:
-      - admin
-      x-required-scopes:
-      - settings:write
-      security:
-      - bearerAuth: []
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LegacyApi'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -16612,6 +16619,13 @@ components:
           examples:
           - '2026-11-28T14:30:00Z'
           format: date-time
+        access_code:
+          type:
+          - string
+          - 'null'
+          description: Legacy keys only (null for native keys). The first path segment of this key's XUI URL; the key works only under it. Separate from the panel access code. Change it with POST /api-keys/{id}/rotate-code.
+          examples:
+          - k3v9q2m8x1pa
       required:
       - id
       - prefix
@@ -16630,18 +16644,13 @@ components:
         enabled:
           type: boolean
           description: The legacy API answers. Turned on by the first legacy key.
-        access_code:
-          type: string
-          description: First path segment of the legacy API, separate from the panel access code.
-          examples:
-          - k3v9q2m8x1pa
         urls:
           type: array
           items:
             type: string
             examples:
-            - https://panel.example.com/k3v9q2m8x1pa/
-          description: Base URLs to give to XUI clients (API host first, then the panel host when different).
+            - https://panel.example.com/
+          description: Hosts the legacy API answers on (API host first, then the panel host when different). A key's URL is one of them plus its `access_code` and a slash.
         scopes:
           type: array
           items:
@@ -16655,7 +16664,6 @@ components:
           description: The XUI actions served.
       required:
       - enabled
-      - access_code
       - urls
       - scopes
       - actions
