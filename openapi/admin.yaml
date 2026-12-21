@@ -6994,6 +6994,22 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: line_kind
+        in: query
+        description: Only restreamer lines, or only end clients.
+        schema:
+          type: string
+          enum:
+          - restreamer
+          - client
+      - name: state
+        in: query
+        description: Only sessions still opening (`pending`) or already playing (`active`).
+        schema:
+          type: string
+          enum:
+          - pending
+          - active
       - name: series_id
         in: query
         description: Only viewers of an episode of this series.
