@@ -77,7 +77,7 @@ Output formats use XUI ids: 1 is HLS (m3u8), 2 is MPEG-TS. 3 (RTMP) is not offer
 |---|---|---|
 | `legacy:lines:read` | get_line, get_lines | admins, resellers |
 | `legacy:lines:write` | create_line, edit_line, delete_line, enable_line, disable_line, ban_line and unban_line (ban for admin keys) | admins, resellers |
-| `legacy:users:read` | get_user | admins, resellers |
+| `legacy:users:read` | get_user, get_groups, get_group | admins, resellers |
 | `legacy:users:write` | create_user, edit_user, adjust_credits | admins, resellers |
 | `legacy:catalog:read` | get_packages, get_bouquets, get_categories, get_streams | admins, resellers |
 | `legacy:streams:control` | start_stream, stop_stream | admins |
@@ -122,6 +122,8 @@ Rules that differ from XUI:
 |---|---|---|
 | `user_info` | none | `data`: the key owner, `permissions`: its group (`advanced` lists the key's legacy permissions) |
 | `get_user` | `id` | `data`: the user |
+| `get_groups` | none | bare list of user groups (`group_id`, `group_name`, `is_admin`, `is_reseller`, ...). A reseller sees only its own group. |
+| `get_group` | `id` | `data`: the group |
 | `create_user` | `username`, `password` (at least 10 characters, random when missing), `email`, `member_group_id`, `owner_id`, `status`, `notes`, `credits` | `data`: the new user |
 | `edit_user` | `id`, `username`, `email`, `status`, `notes`, `credits`, `password` | `data`: the user |
 | `adjust_credits` | `id`, `credits` (added, negative takes away), `reason` | status only |

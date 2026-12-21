@@ -19295,7 +19295,7 @@ components:
                 description: English explanation. Translate code and node instead.
               code:
                 type: string
-                description: not_playing (red) or backup (yellow, running on a backup source).
+                description: not_playing (red) or backup (yellow, running on a backup source). The same colours as the channel list (`/streams?health=red` and `health=backup`).
                 enum:
                 - not_playing
                 - backup
@@ -19355,6 +19355,7 @@ components:
                 enum:
                 - node_offline
                 - streams_error
+                - streams_backup
                 - license_revoked
                 - license_unregistered
                 - node_near_clients
