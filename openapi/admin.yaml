@@ -9730,6 +9730,9 @@ paths:
                           type: string
                           examples:
                           - active
+                        account:
+                          type: string
+                          description: Id of the account that sees the zone. Empty for the main account.
                 required:
                 - data
         '401':
@@ -9740,6 +9743,87 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /cloudflare/accounts:
+    post:
+      operationId: addCloudflareAccount
+      tags:
+      - Cloudflare
+      summary: Connect another Cloudflare account
+      description: |-
+        Its domains can then be added to the domain list like the main account's. DNS, Origin Rules and certificates of each domain use the key of its own account. The main account must be connected first.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label:
+                  type: string
+                  maxLength: 60
+                email:
+                  type: string
+                  maxLength: 200
+                  description: Email of the account. With it, api_token is the Global API Key; without it, an API token.
+                api_token:
+                  type: string
+                  minLength: 20
+                  writeOnly: true
+              required:
+              - label
+              - api_token
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CloudflareStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cloudflare/accounts/{id}:
+    delete:
+      operationId: removeCloudflareAccount
+      tags:
+      - Cloudflare
+      summary: Disconnect another Cloudflare account
+      description: |-
+        Refused while a domain of the account is in the domain list.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /cloudflare/sync:
     post:
       operationId: syncCloudflareDns
@@ -18421,9 +18505,30 @@ components:
           description: Cloudflare domains the panel uses, in order. Each server's main domain is the first domain that covers it; the others follow in list order. Before a list is saved it holds the one zone of `zone_id`, covering the panel and every server. `zone_id` and `zone_name` follow the first domain with `panel`.
           items:
             $ref: '#/components/schemas/CloudflareDomain'
+        accounts:
+          type: array
+          description: Other Cloudflare accounts besides the main one. Their domains appear in `/cloudflare/zones` with the account id.
+          items:
+            $ref: '#/components/schemas/CloudflareAccount'
       required:
       - token_set
       - auto_sync
+    CloudflareAccount:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+          examples:
+          - Conta B
+        hint:
+          type: string
+          description: Last 4 characters of the key.
+      required:
+      - id
+      - label
+      - hint
     CloudflareDomain:
       type: object
       description: One Cloudflare zone of the account. Each host is synced in the domain it ends with (the longest match).
@@ -18453,6 +18558,10 @@ components:
           items:
             type: integer
             format: int64
+        account:
+          type: string
+          readOnly: true
+          description: Id of the Cloudflare account that holds the domain. Empty for the main account. Set from the zone when the list is saved.
       required:
       - zone_id
       - panel
