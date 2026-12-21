@@ -10258,6 +10258,132 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /domains/extra:
+    post:
+      operationId: addExtraPanelDomain
+      tags:
+      - Domains
+      summary: Add a panel domain proxied by another Cloudflare account
+      description: |-
+        Adds one more panel host that the owner proxies through a Cloudflare account the panel does not manage, then checks it like `POST /domains/extra/{host}/check`. The panel never changes that account: the owner creates the proxied record (orange cloud) and, to drop the port from the address, an Origin Rule from 443 to the panel HTTPS port. Hosts of the domains plan, of the connected Cloudflare domains and of the servers are refused.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                host:
+                  type: string
+                  examples:
+                  - painel.outrodominio.com
+              required:
+              - host
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainsView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /domains/extra/{host}/check:
+    post:
+      operationId: checkExtraPanelDomain
+      tags:
+      - Domains
+      summary: Check a panel domain proxied by another Cloudflare account
+      description: |-
+        The name must resolve only to Cloudflare addresses, and a request to it must come back to this panel: on 443 (`ports` standard) or on the panel HTTPS port (`ports` panel). With 443 working, an http-01 certificate is ordered so Cloudflare can use SSL Full (strict).
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      parameters:
+      - name: host
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainsView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /domains/extra/{host}:
+    delete:
+      operationId: removeExtraPanelDomain
+      tags:
+      - Domains
+      summary: Remove a panel domain proxied by another Cloudflare account
+      description: 'Roles: `admin`. API key scopes: `settings:write`.'
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      parameters:
+      - name: host
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainsView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /domains/probe/{token}:
+    get:
+      operationId: probeDomain
+      tags:
+      - Domains
+      summary: Answer a domain check
+      description: Answers the token of a domain check that is running now, so the panel knows a request to the domain reached it. No authentication.
+      security: []
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The token
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
   /domains/dns:
     post:
       operationId: syncDomainsDns
@@ -18019,6 +18145,12 @@ components:
         client_proxied:
           type: boolean
           default: true
+        extra_hosts:
+          type: array
+          readOnly: true
+          description: More panel hosts proxied by Cloudflare accounts the panel does not manage. Changed with `/domains/extra`, never with `PUT /domains`.
+          items:
+            $ref: '#/components/schemas/DomainsExtraHost'
       required:
       - admin_panel
       - admin_api
@@ -18028,6 +18160,45 @@ components:
       - client_api_on_admin_hosts
       - admin_proxied
       - client_proxied
+    DomainsExtraHost:
+      type: object
+      properties:
+        host:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - ok
+          - dns_missing
+          - not_cloudflare
+          - unreachable
+          description: "`not_cloudflare`: the name points straight at a server; the panel ports only accept Cloudflare. `unreachable`: Cloudflare does not bring the name to this panel."
+        ports:
+          type: string
+          enum:
+          - standard
+          - panel
+          - ''
+          description: "`standard`: the panel opens on https://host/. `panel`: only with the panel HTTPS port (https://host:2083/), add an Origin Rule to drop it."
+        addresses:
+          type: array
+          items:
+            type: string
+        error:
+          type: string
+        checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - host
+      - status
+      - ports
+      - addresses
+      - error
+      - checked_at
     DomainIssue:
       type: object
       properties:
