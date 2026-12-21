@@ -77,14 +77,14 @@ Output formats use XUI ids: 1 is HLS (m3u8), 2 is MPEG-TS. 3 (RTMP) is not offer
 |---|---|---|
 | `legacy:lines:read` | get_line, get_lines | admins, resellers |
 | `legacy:lines:write` | create_line, edit_line, delete_line, enable_line, disable_line, ban_line and unban_line (ban for admin keys) | admins, resellers |
-| `legacy:users:read` | get_user, get_groups, get_group | admins, resellers |
-| `legacy:users:write` | create_user, edit_user, adjust_credits | admins, resellers |
-| `legacy:catalog:read` | get_packages, get_bouquets, get_categories, get_streams | admins, resellers |
+| `legacy:users:read` | get_user, get_users, get_groups, get_group, user_logs | admins, resellers |
+| `legacy:users:write` | create_user, edit_user, enable_user, disable_user, delete_user, adjust_credits | admins, resellers |
+| `legacy:catalog:read` | get_packages, get_package, packages, get_bouquets, get_bouquet, get_categories, get_category, get_servers; get_streams and get_server_stats for admin keys | admins, resellers |
 | `legacy:streams:control` | start_stream, stop_stream | admins |
-| `legacy:connections:read` | live_connections | admins, resellers |
+| `legacy:connections:read` | live_connections, activity_logs | admins, resellers |
 | `legacy:connections:kill` | kill_connection | admins, resellers |
 | `legacy:epg:reload` | reload_epg | admins |
-| `legacy:logs:read` | login_logs, get_blocked_ips | admins |
+| `legacy:logs:read` | login_logs, credit_logs, get_blocked_ips | admins |
 | `legacy:postgresql_query` | mysql_query | the owner, or a role with roles:delegate |
 
 `user_info` needs no permission. Each permission also needs the matching native permissions on the owner's group
@@ -113,6 +113,10 @@ Rules that differ from XUI:
 - `edit_line` changes only the fields sent. Fields left out keep their value.
 - Admin keys create lines for free, as in XUI. Reseller keys pay the package price like a sale in the panel, need
   `package_id`, and cannot set `exp_date`, `admin_notes` or `is_restreamer`: the package decides.
+- Reseller keys renew a line with `edit_line` and `package_id` (or `package`, as XUI's reseller API sends it): one
+  period of the package is added from the later of `exp_date` and now, and its price is charged, as in XUI. Without
+  enough credits nothing changes and the answer is `STATUS_INSUFFICIENT_CREDITS`. `trial=1` is accepted like `is_trial`.
+- Trials per day follow the group's `max_trials_per_day`. 0 is no limit; a trial exists only on packages with trials on.
 - `is_trial` on an admin key without a package only marks the line as a trial.
 - `force_server_id`, `isp_clear` and device fields are ignored.
 
@@ -124,6 +128,9 @@ Rules that differ from XUI:
 | `get_user` | `id` | `data`: the user |
 | `get_groups` | none | bare list of user groups (`group_id`, `group_name`, `is_admin`, `is_reseller`, ...). A reseller sees only its own group. |
 | `get_group` | `id` | `data`: the group |
+| `get_users` | `start`, `limit`, `search[value]`, `filter` (-1 on, -2 off, or a group id), `reseller` (owner id), `order[0][column]`, `order[0][dir]` | table: `member_group_id, id, status, notes, owner_id, credits, username, email, ip, date_registered, last_login, owner_username, is_reseller, user_lines, mag_lines, e2_lines, user_count, group_name`. A reseller key sees its own tree. |
+| `enable_user`, `disable_user`, `delete_user` | `id` (a reseller you manage, never an admin account) | status only. `delete_user` gives the balance back to the parent and is refused while the reseller has lines. |
+| `user_logs` | `start`, `limit`, `search[value]`, `range` (`2026-12-01 - 2026-12-21`), `reseller`, `filter` (new, extend, edit, enable, disable, delete, adjust_credits), `order[0][column]`, `order[0][dir]` | table: `id, owner, owner_url, line_label, line_url, text, cost, credits_after, date`. What resellers did, with the credits it cost. |
 | `create_user` | `username`, `password` (at least 10 characters, random when missing), `email`, `member_group_id`, `owner_id`, `status`, `notes`, `credits` | `data`: the new user |
 | `edit_user` | `id`, `username`, `email`, `status`, `notes`, `credits`, `password` | `data`: the user |
 | `adjust_credits` | `id`, `credits` (added, negative takes away), `reason` | status only |
@@ -144,6 +151,12 @@ reseller_dns, owner_id, override_packages, hue, theme, timezone, api_key, lang`.
 | Action | Parameters | Answer |
 |---|---|---|
 | `get_packages` | none | array: `id, package_name, is_addon, is_trial, is_official, trial_credits, official_credits, trial_duration, trial_duration_in, official_duration, official_duration_in, groups, bouquets, addon_packages, is_line, is_mag, is_e2, is_restreamer, is_isplock, output_formats, max_connections, force_server_id, forced_country, lock_device, check_compatible`. Reseller keys see the packages their group sells. |
+| `get_package` | `id` | `data`: the package |
+| `packages` | none | `data`: the packages that sell a subscription or give a trial (XUI's reseller API name) |
+| `get_bouquet` | `id` | `data`: the bouquet |
+| `get_category` | `id` | `data`: the category, of any type |
+| `get_servers` | none | array of servers online in XUI's `servers` layout (`id, server_name, domain_name, server_ip, http_broadcast_port, https_broadcast_port, total_clients, status, network_guaranteed_speed, watchdog_data, connections, users, server_online, ...`). Reseller keys see `Server #id` as the name. |
+| `get_server_stats` | `server_id` (the first server online when missing) | `data`: `cpu, cpu_cores, cpu_avg, cpu_name, total_mem, total_mem_free, total_mem_used (KB), total_mem_used_percent, total_disk_space, free_disk_space, kernel, uptime, total_running_streams, bytes_sent, bytes_received (per second), network_speed, open_connections, total_connections, online_users, total_users, total_streams, offline_streams, network_guaranteed_speed, ...`. Admin keys. |
 | `get_bouquets` | none | array: `id, bouquet_name, bouquet_channels, bouquet_movies, bouquet_radios, bouquet_series, bouquet_order` |
 | `get_categories` | none | array of live categories: `id, category_type, category_name, parent_id, cat_order, is_adult` |
 | `get_streams` | `start`, `limit`, `search[value]`, `category`, `stream_id`, `server` | table, one row per channel: `id, stream_id, type, stream_icon, stream_display_name, server_id, server_name, stream_status (0 running, 1 not running), stream_started, bitrate, clients, on_demand, category_id, epg_id, channel_id, ...` |
@@ -156,12 +169,14 @@ reseller_dns, owner_id, override_packages, hue, theme, timezone, api_key, lang`.
 | `reload_epg` | `id` or `epg_id` (all enabled sources when missing) | status only |
 | `live_connections` | `start`, `limit`, `user_id` (line), `stream_id`, `server_id`, `order[0][dir]` | table: `user_id, stream_id, server_id, user_agent, user_ip, container, date_start, geoip_country_code, isp, uuid, activity_id, active_time, server_name, stream_display_name, type, username, ...` |
 | `kill_connection` | `activity_id` (or `uuid`) from `live_connections` | status only |
+| `activity_logs` | `start`, `limit`, `search[value]`, `range`, `user_id` (line), `stream_id`, `server_id`, `order[0][column]`, `order[0][dir]` | table of finished sessions: `activity_id, user_label, user_sub, user_url, stream_name, stream_url, server_name, server_url, proxy_via, player, isp, user_ip, country, date_start, date_end, duration, container, is_restreamer`. A reseller key sees its own lines. |
 
 ### Logs
 
 | Action | Parameters | Answer |
 |---|---|---|
 | `login_logs` | `start`, `limit`, `search[value]`, `order[0][dir]` | table: `id, type, access_code, code, user_id, username, status, login_ip, date` |
+| `credit_logs` | `start`, `limit`, `search[value]`, `range`, `reseller` (target or giver id), `order[0][column]`, `order[0][dir]` | table: `id, admin_id, owner_username, owner_url, target_id, target_username, target_url, amount, reason, date`. Credits given by an admin or moved to a sub reseller. |
 | `get_blocked_ips` | none | array: `id, ip, notes, date` |
 
 ### mysql_query
