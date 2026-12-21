@@ -30,7 +30,7 @@ A line is **valid** when `banned = false`, `enabled = true` and `exp_date` is nu
 
 ## 1. player_api.php
 
-Paths: `/player_api.php`, `/player_api`. Parameters: `username`, `password`, `action` and action specific parameters.
+Paths: `/player_api.php`, `/player_api`, and `/player_api/{username}/{password}` (login in the path, as XUI stream providers call it). Parameters: `username`, `password`, `action` and action specific parameters.
 
 ### 1.1 Authentication errors
 
