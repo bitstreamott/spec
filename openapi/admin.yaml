@@ -24295,14 +24295,12 @@ components:
           type: string
           description: Host of the first source. Empty when there is none.
         since:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
           description: When a dead channel went off air. Null when it was before the window, and for unstable channels.
         last_fall_at:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
         sources:
           type: integer
           description: Enabled sources.
@@ -24403,9 +24401,8 @@ components:
           type: string
           description: Text of the last error, addresses removed.
         last_error_at:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
     ChannelDiagnosis:
       allOf:
       - $ref: '#/components/schemas/UnstableChannel'
