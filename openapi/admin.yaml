@@ -7626,6 +7626,41 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /dashboard/stability:
+    get:
+      operationId: getChannelStability
+      tags:
+      - Stats
+      summary: Channel stability
+      description: |-
+        Live channels with trouble in the last 6 hours, in three groups. Errors of a channel less than 5 minutes apart count as one fall.
+
+        - `dead`: not playing now and without a break for an hour or more.
+        - `unstable`: fell 3 times or more on its own and came back. Falls that are part of an outage do not count.
+        - `outages`: many channels that fell within 2 minutes of each other (a tenth of the live channels, at least 5, at most 20 are needed). `host` is the source host most of them share.
+
+        `dead` and `unstable` carry up to 200 channels, the worst first. `counts` has the full numbers. Times off air come from the logged errors, so they are approximate. Cached 60 seconds (`bs:cache:stability:admin`).
+
+        Roles: `admin`. API key scopes: `stats:read`. Resellers get 403.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - stats:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelStability'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /dashboard/machines:
     get:
       operationId: getMachines
@@ -24135,6 +24170,85 @@ components:
             - control
             - node
             - proxy
+    UnstableChannel:
+      type: object
+      required: [stream_id, name, falls, down_s, reason, host, since, last_fall_at]
+      properties:
+        stream_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        falls:
+          type: integer
+          description: Falls of the channel on its own, outages left out.
+        down_s:
+          type: integer
+          format: int64
+          description: Seconds off air in the window, approximate.
+        reason:
+          type: string
+          description: Most common error code of the falls (`no_data`, `not_found`, `forbidden`, ...).
+        host:
+          type: string
+          description: Host of the first source. Empty when there is none.
+        since:
+          type: string
+          format: date-time
+          nullable: true
+          description: When a dead channel went off air. Null when it was before the window, and for unstable channels.
+        last_fall_at:
+          type: string
+          format: date-time
+          nullable: true
+    ChannelOutage:
+      type: object
+      required: [at, channels, still_down, host, host_channels]
+      properties:
+        at:
+          type: string
+          format: date-time
+        channels:
+          type: integer
+        still_down:
+          type: integer
+          description: Channels of this outage not playing now.
+        host:
+          type: string
+        host_channels:
+          type: integer
+          description: Channels of this outage whose first source is on `host`.
+    ChannelStability:
+      type: object
+      required: [generated_at, window_hours, counts, dead, unstable, outages]
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        window_hours:
+          type: integer
+        counts:
+          type: object
+          required: [dead, unstable, outages]
+          properties:
+            dead:
+              type: integer
+            unstable:
+              type: integer
+            outages:
+              type: integer
+        dead:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnstableChannel'
+        unstable:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnstableChannel'
+        outages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelOutage'
     MachineList:
       type: object
       required:
