@@ -5392,7 +5392,7 @@ paths:
       - Imports
       summary: Create a sync source
       description: |-
-        Same reading as the M3U import: an Xtream compatible URL is read through its `player_api`, a year in parentheses leaves the name. An item whose URL already exists in the panel is not created. Items a source created and the source no longer lists are deleted on the next run; a run that reads nothing, or reads a kind only in part, deletes nothing. Only one enabled source may copy each kind, and runs go one at a time.
+        Same reading as the M3U import: an Xtream compatible URL is read through its `player_api`, a year in parentheses leaves the name. An item whose URL already exists in the bouquets of the source is not created; items elsewhere are ignored. Items a source created and the source no longer lists are deleted on the next run; a run that reads nothing, or reads a kind only in part, deletes nothing. Several sources may copy the same kind, each into its own bouquets. Runs go one at a time.
 
         Roles: `admin`. API key scopes: `streams:write`, `vod:write`.
       x-roles:
@@ -5416,7 +5416,7 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
-          description: '`sync_kind_taken`: another enabled source already copies one of these kinds. `details.name` names it.'
+          description: '`sync_bouquet_taken`: another source, paused or not, already uses one of the bouquets. `details.name` names it and `details.bouquets` lists them. `sync_category_taken`: a mapped category has items outside the bouquets of this source. `details.name` names the category.'
           content:
             application/json:
               schema:
@@ -5462,7 +5462,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: '`sync_kind_taken`: another enabled source already copies one of these kinds. `details.name` names it.'
+          description: '`sync_bouquet_taken`: another source, paused or not, already uses one of the bouquets. `details.name` names it and `details.bouquets` lists them. `sync_category_taken`: a mapped category has items outside the bouquets of this source. `details.name` names the category.'
           content:
             application/json:
               schema:
@@ -5602,6 +5602,55 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /sync/categories:
+    get:
+      operationId: listSyncCategories
+      tags:
+      - Imports
+      summary: Categories a source may use
+      description: |-
+        Categories that can be a destination in `category_map`: empty, or with every item in the given bouquets or created by the source.
+
+        Roles: `admin`. API key scopes: `streams:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:write
+      - vod:write
+      parameters:
+      - name: source_id
+        in: query
+        description: The source being edited. Leave out for a new one.
+        schema:
+          type: integer
+          format: int64
+      - name: bouquet_ids
+        in: query
+        description: Bouquet ids separated by commas.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SyncCategory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /sync/groups:
     post:
       operationId: listSyncGroups
@@ -5609,7 +5658,7 @@ paths:
       - Imports
       summary: Read the categories of a source
       description: |-
-        Lists the provider categories per kind, for picking which ones to copy.
+        Lists the provider categories per kind, for picking which ones to copy and where they go.
 
         Roles: `admin`. API key scopes: `streams:write`, `vod:write`.
       x-roles:
@@ -5642,10 +5691,18 @@ paths:
                 type: object
                 required:
                 - groups
+                - adult
                 properties:
                   groups:
                     type: object
                     description: Category names per kind (live, movie, series, radio).
+                    additionalProperties:
+                      type: array
+                      items:
+                        type: string
+                  adult:
+                    type: object
+                    description: The names that look like adult content, per kind. A suggestion.
                     additionalProperties:
                       type: array
                       items:
@@ -20729,12 +20786,57 @@ components:
       - movie
       - series
       - radio
+    SyncCategory:
+      type: object
+      required:
+      - id
+      - kind
+      - name
+      - is_adult
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          $ref: '#/components/schemas/SyncKind'
+        name:
+          type: string
+        is_adult:
+          type: boolean
+    SyncCategoryMap:
+      type: object
+      description: Where one provider category goes.
+      required:
+      - kind
+      - group
+      properties:
+        kind:
+          $ref: '#/components/schemas/SyncKind'
+        group:
+          type: string
+          minLength: 1
+          description: Provider category name.
+        category_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: An existing category, from `GET /sync/categories`.
+        name:
+          type: string
+          maxLength: 128
+          description: Without `category_id`, the items go to the category with this name, created when the source has none. The same name twice makes one category.
+        adult:
+          type: boolean
+          default: false
+          description: Adult flag of the category when the sync creates it.
     SyncSourceInput:
       type: object
       required:
       - name
       - url
       - kinds
+      - bouquet_ids
       properties:
         name:
           type: string
@@ -20781,9 +20883,17 @@ components:
             format: int64
         bouquet_ids:
           type: array
+          minItems: 1
+          description: A bouquet belongs to one source.
           items:
             type: integer
             format: int64
+        category_map:
+          type: array
+          maxItems: 10000
+          description: Destination of the provider categories. One not listed uses its own name. Leave out to keep the saved mapping.
+          items:
+            $ref: '#/components/schemas/SyncCategoryMap'
         account_id:
           type:
           - integer
@@ -20850,6 +20960,7 @@ components:
       - direct_source
       - node_ids
       - bouquet_ids
+      - category_map
       - created_at
       - xtream_multi
       - balance_interval_min
@@ -20906,6 +21017,12 @@ components:
           items:
             type: integer
             format: int64
+        category_map:
+          type: array
+          maxItems: 10000
+          description: Destination of the provider categories. One not listed uses its own name.
+          items:
+            $ref: '#/components/schemas/SyncCategoryMap'
         account_id:
           type:
           - integer
