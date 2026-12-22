@@ -7633,9 +7633,9 @@ paths:
       - Stats
       summary: Clients that keep freezing
       description: |-
-        Clients whose player keeps reopening a live channel. A reopen is the same line, channel and address opening again within 30 seconds of the end of the last session: a player that freezes does that. A client is listed with `min_reopens` or more (10 in 6 hours, 20 in 24 hours, 40 in 7 days) and at least `min_per_hour` for each hour watched.
+        Clients whose player keeps reopening a live channel. A reopen is the same player (line, address and user agent) opening the same channel again within 30 seconds of the end of its session, with no other channel in between: a player that freezes does that. A client is listed with `min_reopens` or more (10 in 6 hours, 20 in 24 hours, 40 in 7 days) and at least `min_per_hour` for each hour watched.
 
-        Restreamer lines and lines with 10 connections or more are in `resale`, apart from `clients`: their players open and close channels all day. `devices` covers the last 7 days whatever the window. Only finished sessions count. Cached 60 seconds for 6 hours, 5 minutes for longer windows (`bs:cache:clienthealth:{hours}`).
+        Restreamer lines and lines with 10 connections or more are in `resale`, apart from `clients`: their players open and close channels all day. `devices` covers the last 7 days whatever the window. Sessions still going count as time watched. Cached 60 seconds for 6 hours, 5 minutes for longer windows (`bs:cache:clienthealth:{hours}`).
 
         Roles: `admin`. API key scopes: `stats:read`. Resellers get 403.
       x-roles:
@@ -7672,7 +7672,7 @@ paths:
       - Stats
       summary: Diagnosis of one client
       description: |-
-        The live sessions of one line in the window: by app and format, by channel, and one by one, with the likely cause when the line is in the list. Works for any line.
+        The live sessions of one line in the window: the ones going now, by app and format, by channel, and one by one. Each session that was opened again right after has `back_s` and `why`, with what was recorded at that moment. Works for any line.
 
         Roles: `admin`. API key scopes: `stats:read`. Resellers get 403.
       x-roles:
@@ -24603,7 +24603,7 @@ components:
             $ref: '#/components/schemas/ChannelOutage'
     StuckClient:
       type: object
-      required: [line_id, username, reopens, sessions, watched_s, longest_s, device, output, stream_id, channel, channels, isp, first_byte_ms, last_at, cause, try_output]
+      required: [line_id, username, reopens, sessions, watched_s, longest_s, device, output, stream_id, channel, channels, isp, first_byte_ms, last_at, cause, cause_reopens]
       properties:
         line_id:
           type: integer
@@ -24644,12 +24644,11 @@ components:
           format: date-time
         cause:
           type: string
-          enum: [format, channel, connection, slow_start, isp, app, '']
-          description: Likely cause. Empty when the line is not in the list.
-        try_output:
-          type: string
-          enum: [ts, hls, '']
-          description: Format that plays on this app or TV for other clients, when the one in use does not. Empty without such evidence.
+          enum: [taken, server_cut, no_data, channel_error, source_pause, client_slow, group, overlap, unknown, '']
+          description: What half or more of the reopens have in common, see `why` of ClientSession. `unknown` when nothing recorded explains half of them. Empty when the line is not in the list.
+        cause_reopens:
+          type: integer
+          description: Reopens with that cause.
     DevicePlays:
       type: object
       required: [device, output, clients, held, sessions, stuck]
@@ -24779,13 +24778,34 @@ components:
           description: Dead or unstable in the window.
     ClientSession:
       type: object
-      required: [started_at, seconds, stream_id, channel, device, output, isp, bytes_out, end_reason, first_byte_ms, reopen]
+      required: [started_at, ended_at, seconds, back_s, why, stream_id, channel, device, output, isp, bytes_out, end_reason, first_byte_ms, others, error_code, play]
       properties:
         started_at:
           type: string
           format: date-time
+        ended_at:
+          type: string
+          format: date-time
         seconds:
           type: number
+        back_s:
+          type: [number, 'null']
+          description: Seconds until the same player opened the same channel again. Under zero when it did before this session closed. Null when it did not.
+        why:
+          type: string
+          enum: [taken, server_cut, no_data, channel_error, source_pause, client_slow, group, overlap, unknown, '']
+          description: |-
+            Why it was opened again, from what was recorded at that moment. Empty when `back_s` is null.
+
+            - `taken`: the panel ended it, or another device took the connection.
+            - `server_cut`: the server cut the player by mistake (LG TVs with Chrome 132, older nodes).
+            - `no_data`: the channel sent nothing for 30 seconds.
+            - `channel_error`: the channel failed at that moment (`error_code`).
+            - `source_pause`: the source paused for longer than the media the player had (`play`).
+            - `client_slow`: the connection of the client took no data.
+            - `group`: 3 or more other clients left the same channel within 3 seconds.
+            - `overlap`: the player opened again before it closed, so its picture had stopped. The reason was not recorded.
+            - `unknown`: nothing recorded explains it.
         stream_id:
           type: integer
           format: int64
@@ -24804,19 +24824,71 @@ components:
           type: string
         first_byte_ms:
           type: [integer, 'null']
-        reopen:
-          type: boolean
+        others:
+          type: integer
+          description: Other end clients that left the channel within 3 seconds.
+        error_code:
+          type: [string, 'null']
+        play:
+          description: How it went, measured by the node. Null for HLS and for sessions of older nodes.
+          oneOf:
+          - $ref: '#/components/schemas/Playback'
+          - type: 'null'
+    Playback:
+      type: object
+      required: [start_ms, wait_ms, stall_ms, skips]
+      properties:
+        start_ms:
+          type: integer
+          description: Media given to the player at once at the start. 0 when it could not be measured.
+        wait_ms:
+          type: integer
+          description: Longest time the channel had nothing new to send.
+        stall_ms:
+          type: integer
+          description: Longest time the connection took no data.
+        skips:
+          type: integer
+          description: Jumps to the newest keyframe because the viewer was too far behind.
+    OpenSession:
+      type: object
+      required: [started_at, seconds, stream_id, channel, device, output]
+      properties:
+        started_at:
+          type: string
+          format: date-time
+        seconds:
+          type: integer
+        stream_id:
+          type: integer
+          format: int64
+        channel:
+          type: string
+        device:
+          type: string
+        output:
+          type: string
     ClientDiagnosis:
       allOf:
       - $ref: '#/components/schemas/StuckClient'
       - type: object
-        required: [window_hours, group, formats, by_channel, history, ends]
+        required: [window_hours, group, now, whys, formats, by_channel, history, ends]
         properties:
           window_hours:
             type: integer
           group:
             type: string
             enum: [clients, resale, '']
+          now:
+            type: array
+            description: Live sessions still going.
+            items:
+              $ref: '#/components/schemas/OpenSession'
+          whys:
+            type: object
+            additionalProperties:
+              type: integer
+            description: Reopens by `why`.
           formats:
             type: array
             items:
@@ -24828,7 +24900,7 @@ components:
               $ref: '#/components/schemas/ClientChannel'
           history:
             type: array
-            description: Newest first, up to 100.
+            description: Newest first, up to 500.
             items:
               $ref: '#/components/schemas/ClientSession'
           ends:
