@@ -7626,6 +7626,91 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /dashboard/client-health:
+    get:
+      operationId: getClientHealth
+      tags:
+      - Stats
+      summary: Clients that keep freezing
+      description: |-
+        Clients whose player keeps reopening a live channel. A reopen is the same line, channel and address opening again within 30 seconds of the end of the last session: a player that freezes does that. A client is listed with `min_reopens` or more (10 in 6 hours, 20 in 24 hours, 40 in 7 days) and at least `min_per_hour` for each hour watched.
+
+        Restreamer lines and lines with 10 connections or more are in `resale`, apart from `clients`: their players open and close channels all day. `devices` covers the last 7 days whatever the window. Only finished sessions count. Cached 60 seconds for 6 hours, 5 minutes for longer windows (`bs:cache:clienthealth:{hours}`).
+
+        Roles: `admin`. API key scopes: `stats:read`. Resellers get 403.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - stats:read
+      parameters:
+      - name: hours
+        in: query
+        description: Window in hours.
+        schema:
+          type: integer
+          enum: [6, 24, 168]
+          default: 6
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientHealth'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /dashboard/client-health/{id}:
+    get:
+      operationId: getClientDiagnosis
+      tags:
+      - Stats
+      summary: Diagnosis of one client
+      description: |-
+        The live sessions of one line in the window: by app and format, by channel, and one by one, with the likely cause when the line is in the list. Works for any line.
+
+        Roles: `admin`. API key scopes: `stats:read`. Resellers get 403.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - stats:read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Line id.
+        schema:
+          type: integer
+          format: int64
+      - name: hours
+        in: query
+        description: Window in hours.
+        schema:
+          type: integer
+          enum: [6, 24, 168]
+          default: 6
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientDiagnosis'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /dashboard/stability:
     get:
       operationId: getChannelStability
@@ -16728,9 +16813,11 @@ components:
           - log
           - channels
           - outage
+          - clients
+          - client
         subject_id:
           type: string
-          description: 'Stream id, node id, connection session id, or stream id for logs. For channels: the window in hours (6, 24 or 168). For outage: the window, @ and the `at` of the outage, like 6@2026-12-22T12:00:00Z.'
+          description: 'Stream id, node id, connection session id, or stream id for logs. For channels: the window in hours (6, 24 or 168). For outage: the window, @ and the `at` of the outage, like 6@2026-12-22T12:00:00Z. For clients: the window. For client: the window, @ and the line id, like 6@42.'
           examples:
           - '101'
         node_id:
@@ -24514,6 +24601,241 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ChannelOutage'
+    StuckClient:
+      type: object
+      required: [line_id, username, reopens, sessions, watched_s, longest_s, device, output, stream_id, channel, channels, isp, first_byte_ms, last_at, cause, try_output]
+      properties:
+        line_id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        reopens:
+          type: integer
+        sessions:
+          type: integer
+        watched_s:
+          type: integer
+        longest_s:
+          type: integer
+          description: Longest session.
+        device:
+          type: string
+          description: App or TV that reopened the most. It is what the player says of itself. Empty when it says nothing.
+        output:
+          type: string
+          description: ts, hls or dash.
+        stream_id:
+          type: integer
+          format: int64
+          description: Channel reopened the most.
+        channel:
+          type: string
+        channels:
+          type: integer
+          description: Channels opened in the window.
+        isp:
+          type: string
+        first_byte_ms:
+          type: integer
+          description: Typical time the server took to send the first data.
+        last_at:
+          type: string
+          format: date-time
+        cause:
+          type: string
+          enum: [format, channel, connection, slow_start, isp, app, '']
+          description: Likely cause. Empty when the line is not in the list.
+        try_output:
+          type: string
+          enum: [ts, hls, '']
+          description: Format that plays on this app or TV for other clients, when the one in use does not. Empty without such evidence.
+    DevicePlays:
+      type: object
+      required: [device, output, clients, held, sessions, stuck]
+      properties:
+        device:
+          type: string
+        output:
+          type: string
+        clients:
+          type: integer
+        held:
+          type: integer
+          description: Clients with a session over two minutes.
+        sessions:
+          type: integer
+        stuck:
+          type: integer
+          description: Listed clients that use it.
+    ClientGroup:
+      type: object
+      required: [key, id, clients, stuck]
+      properties:
+        key:
+          type: string
+        id:
+          type: integer
+          format: int64
+          description: Channel id, 0 for an ISP.
+        clients:
+          type: integer
+        stuck:
+          type: integer
+    ReopenPoint:
+      type: object
+      required: [at, reopens]
+      properties:
+        at:
+          type: string
+          format: date-time
+        reopens:
+          type: integer
+    ClientHealth:
+      type: object
+      required: [generated_at, window_hours, min_reopens, min_per_hour, watching, counts, clients, resale, devices, isps, channels, series]
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        window_hours:
+          type: integer
+        min_reopens:
+          type: integer
+        min_per_hour:
+          type: integer
+        watching:
+          type: integer
+          description: End clients that opened a live channel.
+        counts:
+          type: object
+          required: [clients, resale]
+          properties:
+            clients:
+              type: integer
+            resale:
+              type: integer
+        clients:
+          type: array
+          description: Up to 500, the most reopens for each hour watched first.
+          items:
+            $ref: '#/components/schemas/StuckClient'
+        resale:
+          type: array
+          items:
+            $ref: '#/components/schemas/StuckClient'
+        devices:
+          type: array
+          description: Last 7 days, up to 60.
+          items:
+            $ref: '#/components/schemas/DevicePlays'
+        isps:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClientGroup'
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClientGroup'
+        series:
+          type: array
+          description: Reopens of the clients in `clients`, in 24 equal steps.
+          items:
+            $ref: '#/components/schemas/ReopenPoint'
+    ClientFormat:
+      type: object
+      required: [device, output, sessions, reopens, held, longest_s]
+      properties:
+        device:
+          type: string
+        output:
+          type: string
+        sessions:
+          type: integer
+        reopens:
+          type: integer
+        held:
+          type: integer
+          description: Sessions over two minutes.
+        longest_s:
+          type: integer
+    ClientChannel:
+      type: object
+      required: [stream_id, name, sessions, reopens, watched_s, failing]
+      properties:
+        stream_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        sessions:
+          type: integer
+        reopens:
+          type: integer
+        watched_s:
+          type: integer
+        failing:
+          type: boolean
+          description: Dead or unstable in the window.
+    ClientSession:
+      type: object
+      required: [started_at, seconds, stream_id, channel, device, output, isp, bytes_out, end_reason, first_byte_ms, reopen]
+      properties:
+        started_at:
+          type: string
+          format: date-time
+        seconds:
+          type: number
+        stream_id:
+          type: integer
+          format: int64
+        channel:
+          type: string
+        device:
+          type: string
+        output:
+          type: string
+        isp:
+          type: string
+        bytes_out:
+          type: integer
+          format: int64
+        end_reason:
+          type: string
+        first_byte_ms:
+          type: [integer, 'null']
+        reopen:
+          type: boolean
+    ClientDiagnosis:
+      allOf:
+      - $ref: '#/components/schemas/StuckClient'
+      - type: object
+        required: [window_hours, group, formats, by_channel, history, ends]
+        properties:
+          window_hours:
+            type: integer
+          group:
+            type: string
+            enum: [clients, resale, '']
+          formats:
+            type: array
+            items:
+              $ref: '#/components/schemas/ClientFormat'
+          by_channel:
+            type: array
+            description: Most reopened first, up to 50.
+            items:
+              $ref: '#/components/schemas/ClientChannel'
+          history:
+            type: array
+            description: Newest first, up to 100.
+            items:
+              $ref: '#/components/schemas/ClientSession'
+          ends:
+            type: object
+            additionalProperties:
+              type: integer
+            description: Sessions by end reason.
     MachineList:
       type: object
       required:
