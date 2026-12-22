@@ -7633,19 +7633,27 @@ paths:
       - Stats
       summary: Channel stability
       description: |-
-        Live channels with trouble in the last 6 hours, in three groups. Errors of a channel less than 5 minutes apart count as one fall.
+        Live channels with trouble in the last 6 hours, 24 hours or 7 days, in three groups. Errors of a channel less than 5 minutes apart count as one fall.
 
         - `dead`: not playing now and without a break for an hour or more.
-        - `unstable`: fell 3 times or more on its own and came back. Falls that are part of an outage do not count.
+        - `unstable`: fell many times on its own and came back: 3 in 6 hours, 6 in 24 hours, 20 in 7 days (`min_falls`). Falls that are part of an outage do not count.
         - `outages`: many channels that fell within 2 minutes of each other (a tenth of the live channels, at least 5, at most 20 are needed). `host` is the source host most of them share.
 
-        `dead` and `unstable` carry up to 200 channels, the worst first. `counts` has the full numbers. Times off air come from the logged errors, so they are approximate. Cached 60 seconds (`bs:cache:stability:admin`).
+        `dead` and `unstable` carry up to 1000 channels, the worst first. `counts` has the full numbers. `hosts` and `reasons` count the same channels by source host and by error code. Times off air come from the logged errors, so they are approximate. Cached 60 seconds for 6 hours, 5 minutes for longer windows (`bs:cache:stability:{hours}`).
 
         Roles: `admin`. API key scopes: `stats:read`. Resellers get 403.
       x-roles:
       - admin
       x-required-scopes:
       - stats:read
+      parameters:
+      - name: hours
+        in: query
+        description: Window in hours.
+        schema:
+          type: integer
+          enum: [6, 24, 168]
+          default: 6
       responses:
         '200':
           description: OK
@@ -7659,6 +7667,98 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /dashboard/stability/outage:
+    get:
+      operationId: getChannelOutage
+      tags:
+      - Stats
+      summary: One outage, with its channels
+      description: |-
+        The outage that began at `at`, as listed by `GET /dashboard/stability` for the same `hours`. `rows` has every channel, the ones still off air first.
+
+        Roles: `admin`. API key scopes: `stats:read`. Resellers get 403.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - stats:read
+      parameters:
+      - name: at
+        in: query
+        required: true
+        description: The `at` of the outage.
+        schema:
+          type: string
+          format: date-time
+      - name: hours
+        in: query
+        description: Window in hours.
+        schema:
+          type: integer
+          enum: [6, 24, 168]
+          default: 6
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelOutage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /dashboard/stability/{id}:
+    get:
+      operationId: getChannelDiagnosis
+      tags:
+      - Stats
+      summary: Diagnosis of one channel
+      description: |-
+        Falls, sources, provider and clients of one live channel in the window, with the likely cause.
+
+        Roles: `admin`. API key scopes: `stats:read`. Resellers get 403.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - stats:read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Stream id.
+        schema:
+          type: integer
+          format: int64
+      - name: hours
+        in: query
+        description: Window in hours.
+        schema:
+          type: integer
+          enum: [6, 24, 168]
+          default: 6
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelDiagnosis'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /dashboard/machines:
@@ -16626,9 +16726,11 @@ components:
           - node
           - connection
           - log
+          - channels
+          - outage
         subject_id:
           type: string
-          description: Stream id, node id, connection session id, or stream id for logs.
+          description: 'Stream id, node id, connection session id, or stream id for logs. For channels: the window in hours (6, 24 or 168). For outage: the window, @ and the `at` of the outage, like 6@2026-12-22T12:00:00Z.'
           examples:
           - '101'
         node_id:
@@ -24172,7 +24274,7 @@ components:
             - proxy
     UnstableChannel:
       type: object
-      required: [stream_id, name, falls, down_s, reason, host, since, last_fall_at]
+      required: [stream_id, name, falls, down_s, reason, host, since, last_fall_at, sources, viewers, cause]
       properties:
         stream_id:
           type: integer
@@ -24201,13 +24303,159 @@ components:
           type: string
           format: date-time
           nullable: true
-    ChannelOutage:
+        sources:
+          type: integer
+          description: Enabled sources.
+        viewers:
+          type: integer
+          description: Clients that opened the channel or tried to in the window.
+        cause:
+          type: string
+          description: |-
+            Likely cause. `provider_down`: half or more of the channels of its provider are dead. `outage`: it mostly falls together with others. `removed`, `access`, `unreachable`, `no_signal`, `closed`, `provider_error` and `unknown` follow the error code. Empty when the channel did not fall.
+          enum: ['', provider_down, outage, removed, access, unreachable, no_signal, closed, provider_error, unknown]
+    StabilityGroup:
       type: object
-      required: [at, channels, still_down, host, host_channels]
+      required: [key, channels, dead, unstable, reason]
+      properties:
+        key:
+          type: string
+          description: Source host, or error code.
+        channels:
+          type: integer
+          description: Live channels whose first source is on this host. 0 for error codes.
+        dead:
+          type: integer
+        unstable:
+          type: integer
+        reason:
+          type: string
+          description: Most common error code of the host. Empty for error codes.
+    StabilityPoint:
+      type: object
+      required: [at, own, together]
       properties:
         at:
           type: string
           format: date-time
+        own:
+          type: integer
+          description: Falls of channels on their own.
+        together:
+          type: integer
+          description: Falls that are part of an outage.
+    OutageChannel:
+      type: object
+      required: [stream_id, name, host, reason, down_s, 'off']
+      properties:
+        stream_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        host:
+          type: string
+        reason:
+          type: string
+        down_s:
+          type: integer
+          format: int64
+        'off':
+          type: boolean
+          description: Not playing now.
+    ChannelFall:
+      type: object
+      required: [start, end, reason, together, ongoing]
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+          description: Last error of the fall.
+        reason:
+          type: string
+        together:
+          type: boolean
+          description: Part of an outage.
+        ongoing:
+          type: boolean
+    SourceState:
+      type: object
+      required: [id, position, host, errors, code, message, last_error_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        position:
+          type: integer
+          description: 1 is the main source.
+        host:
+          type: string
+        errors:
+          type: integer
+          description: Errors logged in the window.
+        code:
+          type: string
+          description: Code of the last error.
+        message:
+          type: string
+          description: Text of the last error, addresses removed.
+        last_error_at:
+          type: string
+          format: date-time
+          nullable: true
+    ChannelDiagnosis:
+      allOf:
+      - $ref: '#/components/schemas/UnstableChannel'
+      - type: object
+        required: [window_hours, group, state, falls_total, history, source_states, provider, played, failed]
+        properties:
+          window_hours:
+            type: integer
+          group:
+            type: string
+            enum: ['', dead, unstable]
+          state:
+            type: string
+            description: State of the channel now, as in StreamHealth.
+          falls_total:
+            type: integer
+            description: Every fall in the window, outages included.
+          history:
+            type: array
+            description: Newest first, up to 100.
+            items:
+              $ref: '#/components/schemas/ChannelFall'
+          source_states:
+            type: array
+            items:
+              $ref: '#/components/schemas/SourceState'
+          provider:
+            $ref: '#/components/schemas/StabilityGroup'
+          played:
+            type: integer
+            description: Clients that opened the channel.
+          failed:
+            type: integer
+            description: Clients that tried and could not.
+    ChannelOutage:
+      type: object
+      required: [at, until, channels, still_down, host, host_channels]
+      properties:
+        at:
+          type: string
+          format: date-time
+        until:
+          type: string
+          format: date-time
+          description: When the last of its channels fell.
+        rows:
+          type: array
+          description: Only in `GET /dashboard/stability/outage`.
+          items:
+            $ref: '#/components/schemas/OutageChannel'
         channels:
           type: integer
         still_down:
@@ -24220,13 +24468,33 @@ components:
           description: Channels of this outage whose first source is on `host`.
     ChannelStability:
       type: object
-      required: [generated_at, window_hours, counts, dead, unstable, outages]
+      required: [generated_at, window_hours, min_falls, channels, counts, dead, unstable, outages, hosts, reasons, series]
       properties:
         generated_at:
           type: string
           format: date-time
         window_hours:
           type: integer
+        min_falls:
+          type: integer
+          description: Falls that make a channel unstable in this window.
+        channels:
+          type: integer
+          description: Live channels checked.
+        hosts:
+          type: array
+          description: Source hosts with dead or unstable channels, the worst first.
+          items:
+            $ref: '#/components/schemas/StabilityGroup'
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/StabilityGroup'
+        series:
+          type: array
+          description: Falls over the window, in 24 equal steps.
+          items:
+            $ref: '#/components/schemas/StabilityPoint'
         counts:
           type: object
           required: [dead, unstable, outages]
