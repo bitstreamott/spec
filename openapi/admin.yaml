@@ -25090,6 +25090,9 @@ components:
         skips:
           type: integer
           description: Jumps to the newest keyframe because the viewer was too far behind.
+        keep:
+          type: integer
+          description: Empty packets sent to keep the connection alive. Absent when the session did not have it on (setting keepalive).
     OpenSession:
       type: object
       required: [started_at, seconds, stream_id, channel, device, output]
@@ -27432,6 +27435,13 @@ components:
         restreamer_bypass_proxy:
           type: boolean
           description: Off by default, so restreamer lines go through the proxy like any line. When on, they play straight from a node that requires a proxy.
+          default: false
+        keepalive:
+          type: boolean
+          description: >-
+            When an app keeps reopening a live channel in TS, send it an empty packet after each 3 seconds the channel is silent,
+            so the app does not close the connection. It is taken away from an app that stops playing or does not improve.
+            Restreamer lines and lines with 10 connections or more are left out. Default false.
           default: false
         auto_hls:
           type: boolean
