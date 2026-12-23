@@ -1,4 +1,4 @@
-# Bitstream module contract (protocol 1)
+# Bitstream module contract (protocol 2)
 
 Public contract for third party modules. Design and reasons: `docs/research/modules-design.md`. Guide: `docs/guides/first-module.md`.
 
@@ -17,7 +17,7 @@ A module is a zip with `module.json` (schema: `manifest.schema.json`), an option
 
 | Method | Params | Result | Deadline |
 |---|---|---|---|
-| `init` | `{"protocol": 1, "module_id": "hello", "version": "1.0.0", "bitstream_version": "1.0.0", "settings": {}, "data_version_from": null}` | `{}` | 10 s |
+| `init` | `{"protocol": 2, "module_id": "hello", "version": "1.0.0", "bitstream_version": "1.0.0", "settings": {}, "data_version_from": null}` | `{}` | 10 s |
 | `filter` | `{"hook": "<name>", "data": {...}}` | `{"data": {...}}`, or `{"allow": bool, "reason": "..."}` for `play.authorize` | manifest `timeout_ms`, default 200 ms |
 | `event` | `{"id": "1732800000000-0", "type": "line.created", "at": "2026-11-28T12:00:00Z", "data": {...}}` | `{}` | 5 s |
 | `http` | `{"method": "GET", "path": "/stats", "query": "a=1", "headers": {"content-type": "application/json"}, "body": "", "user": {"id": 1, "username": "admin", "role": "admin"}, "client": false, "ip": "203.0.113.5"}` | `{"status": 200, "headers": {"content-type": "application/json"}, "body": "{...}"}` | 10 s |
@@ -34,9 +34,36 @@ A module is a zip with `module.json` (schema: `manifest.schema.json`), an option
 | `kv.set` | `{"key": "k", "value": <JSON>}` | `{}` |
 | `kv.delete` | `{"key": "k"}` | `{}` |
 | `kv.list` | `{"prefix": "notes:"}` | `{"items": [{"key": "notes:1", "value": <JSON>}]}` |
+| `secret.get` | `{"key": "k"}` | `{"value": "text" or null}` |
+| `secret.set` | `{"key": "k", "value": "text"}` | `{}` |
+| `secret.delete` | `{"key": "k"}` | `{}` |
+| `lock` | `{"name": "run", "ttl_s": 60}` | `{"ok": bool}` |
+| `unlock` | `{"name": "run"}` | `{"ok": bool}` |
+| `panel` | `{}` | `{"timezone": "America/Sao_Paulo", "bitstream_version": "1.0.0", "importing": false}` |
 | `log` (notification, no id) | `{"level": "info", "msg": "text"}` | none |
 
-`api` runs the admin API (`spec/openapi/admin.yaml`, path relative to `/api/v1`) as the module's own API key: the scopes in `permissions`, 600 requests per minute, audited, never allowed to do what needs a signed in person (2FA, passwords, API keys, modules). KV: keys up to 200 characters, values up to 64 KiB, 10 000 keys per module.
+`api` runs the admin API (`spec/openapi/admin.yaml`, path relative to `/api/v1`) as the module's own API key: the scopes in `permissions`, 600 requests per minute, audited, never allowed to do what needs a signed in person (2FA, passwords, API keys, modules). KV: keys up to 200 characters, values up to 4 MiB, 10 000 keys per module.
+
+`secret.*` keeps values up to 256 KiB encrypted in the panel database: use it for passwords and for addresses that hold one. `lock` takes a lock shared by every process of the module (a panel may run on several machines). The holder renews it by asking again, and it ends by itself after `ttl_s` (1 to 3600). `importing` says a list import of the panel is running.
+
+## Catalog calls (permission `catalog:sync`)
+
+For modules that keep channels, movies and series in the panel. A module only changes and removes items it created. Each item has an `external_id` (1 to 512 characters) chosen by the module and unique per kind. `prefix` selects the items whose `external_id` starts with it. Item kinds are `live`, `radio`, `movie`, `series` and `episode`; where a call says `stream` it means live channels and radios.
+
+| Method | Params | Result |
+|---|---|---|
+| `catalog.categories` | `{"prefix": "1:", "bouquet_ids": [1]}` | `{"items": [{"id", "kind", "name", "is_adult", "holds", "usable"}]}`. `holds`: it has items of the prefix. `usable`: every item in it is of the prefix or in the bouquets. |
+| `catalog.category` | `{"kind": "movie", "name": "Action", "is_adult": false}` | `{"id": 9}`, a new category |
+| `catalog.list` | `{"kind": "stream", "prefix": "1:", "after": 0, "limit": 5000}` | `{"items": [{"kind", "id", "external_id", "parent", "name", "category_id", "placed", "urls", "created_at"}], "next": 0}`. `next` goes in `after`, 0 is the end. `parent` is the series of an episode. `placed` is the category the module last chose, null when unknown. |
+| `catalog.urls` | `{"bouquet_ids": [1], "after": ""}` | `{"urls": [...], "next": ""}`: the source URLs of everything in the bouquets |
+| `catalog.apply` | `{"items": [...]}`, up to 500 | `{"items": [{"external_id", "id", "action"}]}`. `action`: `created`, `moved`, `none`, `invalid` |
+| `catalog.rewrite` | `{"prefix": "1:"}` or `{"items": [{"kind", "id"}]}`, plus `"from"` and `"to"` | `{"changed": 3}`: text replaced in source URLs |
+| `catalog.remove` | `{"items": [{"kind", "id"}]}`, up to 500 | `{"removed": 3}`. A series that still has episodes stays. |
+| `catalog.usage` | `{"prefix": "1:"}` | `{"items": [{"kind", "id", "now", "day"}]}`: source connections held now and sessions in the last 24 h, without who watched |
+
+An item of `catalog.apply` has `kind`, `external_id`, `name`, `category_id` (0 for none), `urls`, `logo`, `bouquet_ids`, `node_ids` and `account_id`, plus by kind: channels `mode`, `tvg_id`, `user_agent`, `referrer`; movies `year`, `rating`, `direct_source`; series `year`, `rating`, `plot`, `cast`, `director`, `genre`, `release_date`, `backdrops`, `trailer`, `run_min`; episodes `parent_id` or `parent` (the `external_id` of the series), `season`, `episode`, `plot`, `release_date`, `rating`, `duration_s`, `direct_source`. An item that exists is left as it is, unless `"move": true`, which puts it in `category_id`.
+
+A module with this permission gets 90 s to answer its admin routes, and they need an admin who may change channels, movies and series. An `audit` text in the `http` result of an admin route is written to the audit log.
 
 ## Filters
 
