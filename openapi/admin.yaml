@@ -22128,6 +22128,42 @@ components:
         hide_adult:
           type: boolean
           description: Leave adult categories (is_adult) out of this line's lists, playlists and EPG, and refuse to play them.
+        live_format:
+          type: string
+          description: >-
+            How the line gets live channels when the app asks for TS. default: the streaming setting auto_hls decides.
+            auto: an app that keeps reopening a channel in TS is tried in HLS, and stays there when it plays.
+            hls: always HLS. app: what the app asks for. Lines without the m3u8 output always get what they ask for.
+            Sending it, also with the same value, forgets what was found out about the apps (live_players).
+          enum:
+          - default
+          - auto
+          - hls
+          - app
+          default: default
+        live_players:
+          type: array
+          readOnly: true
+          description: What the automatic live format found out about each app or TV. Only in answers with one line, not in lists.
+          items:
+            type: object
+            required:
+            - user_agent
+            - state
+            - since
+            properties:
+              user_agent:
+                type: string
+              state:
+                type: string
+                description: 'trying: HLS is being tried. hls: it plays, the app gets HLS. ts: HLS did not work, the app gets TS.'
+                enum:
+                - trying
+                - hls
+                - ts
+              since:
+                type: string
+                format: date-time
         enabled:
           type: boolean
           default: true
@@ -22305,6 +22341,19 @@ components:
         hide_adult:
           type: boolean
           description: Leave adult categories (is_adult) out of this line's lists, playlists and EPG, and refuse to play them.
+        live_format:
+          type: string
+          description: >-
+            How the line gets live channels when the app asks for TS. default: the streaming setting auto_hls decides.
+            auto: an app that keeps reopening a channel in TS is tried in HLS, and stays there when it plays.
+            hls: always HLS. app: what the app asks for. Lines without the m3u8 output always get what they ask for.
+            Sending it, also with the same value, forgets what was found out about the apps (live_players).
+          enum:
+          - default
+          - auto
+          - hls
+          - app
+          default: default
         enabled:
           type: boolean
           default: true
@@ -22484,6 +22533,19 @@ components:
         hide_adult:
           type: boolean
           description: Leave adult categories (is_adult) out of this line's lists, playlists and EPG, and refuse to play them.
+        live_format:
+          type: string
+          description: >-
+            How the line gets live channels when the app asks for TS. default: the streaming setting auto_hls decides.
+            auto: an app that keeps reopening a channel in TS is tried in HLS, and stays there when it plays.
+            hls: always HLS. app: what the app asks for. Lines without the m3u8 output always get what they ask for.
+            Sending it, also with the same value, forgets what was found out about the apps (live_players).
+          enum:
+          - default
+          - auto
+          - hls
+          - app
+          default: default
         enabled:
           type: boolean
           default: true
@@ -27370,6 +27432,12 @@ components:
         restreamer_bypass_proxy:
           type: boolean
           description: Off by default, so restreamer lines go through the proxy like any line. When on, they play straight from a node that requires a proxy.
+          default: false
+        auto_hls:
+          type: boolean
+          description: >-
+            Lines with live_format default: when an app keeps reopening a live channel in TS, try HLS once and keep it if it plays.
+            Restreamer lines and lines with 10 connections or more are left out. Default false.
           default: false
       description: Settings group `streaming`. Unknown keys are rejected.
     SetupRequest:
