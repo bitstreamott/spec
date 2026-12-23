@@ -4254,6 +4254,89 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /streams/{id}/watch:
+    post:
+      operationId: watchStream
+      tags:
+      - Streams
+      summary: Open the panel player for a channel
+      description: |-
+        Lets the signed in user play the channel through `GET /streams/{id}/watch/index.m3u8`. One channel at a time per user:
+        opening another one ends the first. No line and no connection slot are used, and it ends a minute after the player stops asking.
+
+        Needs a signed in user: API keys get `403 api_key_not_allowed`. Errors: `409 stream_disabled`, `409 stream_direct`,
+        `409 stream_not_running`.
+
+        Roles: `admin`. API key scopes: `streams:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:read
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: The player may start.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /streams/{id}/watch/{file}:
+    get:
+      operationId: watchStreamFile
+      tags:
+      - Streams
+      summary: Playlist or segment for the panel player
+      description: |-
+        The HLS of the channel, through the panel. `index.m3u8` lists the segments with relative names. Every request needs the login
+        of the user who opened it, and the address of the server is never shown.
+
+        Needs a signed in user: API keys get `403 api_key_not_allowed`. Errors: `409 watch_ended`, `503 stream_unavailable`.
+
+        Roles: `admin`. API key scopes: `streams:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:read
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: file
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^(index\.m3u8|[0-9]{1,18}\.ts)$
+      responses:
+        '200':
+          description: OK
+          content:
+            application/vnd.apple.mpegurl:
+              schema:
+                type: string
+            video/mp2t:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /source-accounts:
     get:
       operationId: listSourceAccounts
@@ -5976,8 +6059,12 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/EpgProgramme'
+                  timezone:
+                    type: string
+                    description: Time zone of the panel, to show the times in.
                 required:
                 - data
+                - timezone
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
