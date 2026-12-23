@@ -12282,15 +12282,151 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-    post:
-      operationId: installModule
+  /store:
+    get:
+      operationId: listStore
       tags:
       - Modules
-      summary: Install or upgrade a module
+      summary: List the plugin store
       description: |-
-        Installs a module package (zip). A higher version of an installed module upgrades it and keeps its settings and data. The same or a lower version is `409 already_installed` / `409 downgrade`.
+        Plugins of the Bitstream store with their price, what this panel has installed and what its license may use. This server asks the store; the browser never does. Without a license key, or when the store does not answer, `state` says so and the list is empty.
 
-        The package must be signed by a trusted publisher key, unless developer mode is on. Needs the password again, plus a 2FA code when 2FA is on.
+        Roles: `admin`. API key scopes: `modules:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - modules:read
+      responses:
+        '200':
+          description: Store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /store/refresh:
+    post:
+      operationId: refreshStore
+      tags:
+      - Modules
+      summary: Check the license's plugins again
+      description: |-
+        Asks the store which plugins this license may use now, then stops or starts installed plugins to match.
+
+        Roles: `admin`. API key scopes: `modules:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - modules:write
+      responses:
+        '204':
+          description: Done.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          description: The store could not be reached (`store_unreachable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /store/photos/{id}:
+    get:
+      operationId: getStorePhoto
+      tags:
+      - Modules
+      summary: Get a store photo
+      description: |-
+        Photo or icon of a plugin (PNG, JPEG or WebP), fetched by this server.
+
+        Roles: `admin`. API key scopes: `modules:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - modules:read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Image.
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          description: The store could not be reached (`store_unreachable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /store/plugins/{id}/inspect:
+    post:
+      operationId: inspectStorePlugin
+      tags:
+      - Modules
+      summary: Check a plugin before installing
+      description: |-
+        Downloads the current version, checks its signature and returns what it asks for, without installing it. Problems that block the install are in `problems`. `403 plugin_not_granted` when the license does not have it.
+
+        Roles: `admin`. API key scopes: `modules:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - modules:write
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleReview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          description: The store could not be reached (`store_unreachable`), or it sent a package that cannot be used (`package_refused`). Nothing was installed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /store/plugins/{id}/install:
+    post:
+      operationId: installStorePlugin
+      tags:
+      - Modules
+      summary: Install or update a plugin
+      description: |-
+        Installs the given version from the store. A higher version of an installed plugin updates it and keeps its settings and data. The same or a lower version is refused (`already_installed`, `downgrade`). Needs the password again, plus a 2FA code when 2FA is on.
 
         Needs a signed in user: API keys get `403 api_key_not_allowed`.
 
@@ -12301,16 +12437,23 @@ paths:
       - modules:write
       security:
       - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
       requestBody:
         required: true
         content:
-          multipart/form-data:
+          application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
-                file:
+                version:
                   type: string
-                  format: binary
+                  description: The version the person reviewed.
                 password:
                   type: string
                 code:
@@ -12320,7 +12463,7 @@ paths:
                   type: boolean
                   default: false
               required:
-              - file
+              - version
               - password
       responses:
         '201':
@@ -12335,49 +12478,68 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /modules/inspect:
+        '503':
+          description: The store could not be reached (`store_unreachable`), or it sent a package that cannot be used (`package_refused`). Nothing was installed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /store/plugins/{id}/request:
     post:
-      operationId: inspectModule
+      operationId: requestStorePlugin
       tags:
       - Modules
-      summary: Check a module package before installing
+      summary: Ask for a plugin
       description: |-
-        Validates the package (manifest, file hashes, signature, Bitstream version) and returns what it asks for, without installing anything. Problems that block the install are in `problems`.
+        Sends a request for a plugin this license does not have. The store team answers it. `409 plugin_already_granted` when the license has it.
 
         Roles: `admin`. API key scopes: `modules:write`.
       x-roles:
       - admin
       x-required-scopes:
       - modules:write
-      requestBody:
+      parameters:
+      - name: id
+        in: path
         required: true
+        schema:
+          type: string
+      requestBody:
+        required: false
         content:
-          multipart/form-data:
+          application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
-                file:
+                note:
                   type: string
-                  format: binary
-              required:
-              - file
+                  maxLength: 500
       responses:
-        '200':
-          description: Review.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ModuleReview'
+        '204':
+          description: Done.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          description: The store could not be reached (`store_unreachable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /modules/config:
     get:
       operationId: getModulesConfig
@@ -12407,7 +12569,7 @@ paths:
       - Modules
       summary: Change module system settings
       description: |-
-        Turning developer mode on or changing trusted keys needs the password again (and a 2FA code when 2FA is on). Turning safe mode on stops every module at once.
+        Turning safe mode on stops every module at once.
 
         Needs a signed in user: API keys get `403 api_key_not_allowed`.
 
@@ -12428,17 +12590,6 @@ paths:
               properties:
                 safe_mode:
                   type: boolean
-                developer_mode:
-                  type: boolean
-                trusted_keys:
-                  type: array
-                  maxItems: 50
-                  items:
-                    $ref: '#/components/schemas/ModuleTrustedKey'
-                password:
-                  type: string
-                code:
-                  type: string
       responses:
         '200':
           description: Saved.
@@ -12452,8 +12603,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
   /modules/ui:
     get:
       operationId: listModuleUI
@@ -30425,7 +30574,7 @@ components:
             description: '`stopped` when an enabled module is not loaded (between restarts). A module without a backend part is `running` once loaded.'
           disabled_reason:
             type: string
-            description: Empty, or why it was turned off automatically (`crashed`, `timeouts`, `errors`).
+            description: 'Empty, or why it was turned off automatically (`crashed`, `timeouts`, `errors`), or because it may not run: `file_install_off` (it was installed from a file, install it from the store), `no_grant`, `grant_ended`, `store_stale`, `license_revoked`.'
           last_error:
             type: string
           settings:
@@ -30457,31 +30606,168 @@ components:
             description: Set when this would upgrade an installed module.
           problems:
             type: array
-            description: Codes that block the install (unsigned, untrusted_key, bad_signature, incompatible, downgrade, already_installed, no_backend_for_platform).
+            description: Codes that block the install (incompatible, downgrade, already_installed, no_backend_for_platform).
             items:
               type: string
           warnings:
             type: array
-            description: Codes worth a look (unsigned_developer_mode, client_routes, fail_closed).
+            description: Codes worth a look (client_routes, fail_closed).
             items:
               type: string
         required:
         - installed_version
         - problems
         - warnings
-    ModuleTrustedKey:
+    StoreVerdict:
+      type: object
+      description: Whether this panel's license may use the plugin now.
+      properties:
+        ok:
+          type: boolean
+        reason:
+          type: string
+          enum:
+          - ''
+          - no_grant
+          - grant_ended
+          - store_stale
+          - license_revoked
+          description: Empty when ok. grant_ended is 7 days after `ends_at`. store_stale is 30 days without an answer from the store (paid plugins only).
+        paid:
+          type: boolean
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - ok
+      - reason
+      - paid
+      - ends_at
+    StorePlugin:
       type: object
       properties:
-        name:
+        id:
           type: string
-          minLength: 1
-          maxLength: 60
-        key:
+        category:
           type: string
-          description: Base64 ed25519 public key (32 bytes).
+        texts:
+          type: object
+          description: Texts by language (en, pt-BR, es). `en` is always there.
+          additionalProperties:
+            type: object
+            properties:
+              name:
+                type: string
+              short:
+                type: string
+              description:
+                type: string
+            required:
+            - name
+            - short
+            - description
+        price_type:
+          type: string
+          enum:
+          - free
+          - once
+          - monthly
+        price_cents:
+          type: integer
+        icon:
+          type:
+          - integer
+          - 'null'
+          description: Photo id for `/store/photos/{id}`.
+        photos:
+          type: array
+          items:
+            type: integer
+        version:
+          type: string
+        bitstream:
+          type: string
+          description: Panel versions this plugin works with.
+        permissions:
+          type: array
+          items:
+            type: string
+        versions:
+          type: array
+          items:
+            type: object
+            properties:
+              version:
+                type: string
+              notes:
+                type: object
+                additionalProperties:
+                  type: string
+              at:
+                type: string
+                format: date-time
+              bytes:
+                type: integer
+            required:
+            - version
+            - notes
+            - at
+            - bytes
+        request:
+          type:
+          - string
+          - 'null'
+          description: State of this license's last request (pending, granted, refused).
+        installed_version:
+          type:
+          - string
+          - 'null'
+        update:
+          type: boolean
+          description: The store has a higher version than the installed one.
+        compatible:
+          type: boolean
+          description: Works with this panel's version.
+        grant:
+          $ref: '#/components/schemas/StoreVerdict'
       required:
-      - name
-      - key
+      - id
+      - category
+      - texts
+      - price_type
+      - price_cents
+      - icon
+      - photos
+      - version
+      - bitstream
+      - permissions
+      - versions
+      - request
+      - installed_version
+      - update
+      - compatible
+      - grant
+    Store:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - ok
+          - no_license
+          - unreachable
+        currency:
+          type: string
+        plugins:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorePlugin'
+      required:
+      - state
+      - currency
+      - plugins
     ModulesConfig:
       type: object
       properties:
@@ -30491,18 +30777,9 @@ components:
         safe_mode_env:
           type: boolean
           description: BS_MODULES_SAFE_MODE=1 is set; the panel switch cannot turn it off.
-        developer_mode:
-          type: boolean
-          description: Allows unsigned packages.
-        trusted_keys:
-          type: array
-          items:
-            $ref: '#/components/schemas/ModuleTrustedKey'
       required:
       - safe_mode
       - safe_mode_env
-      - developer_mode
-      - trusted_keys
     ModuleUI:
       type: object
       properties:
