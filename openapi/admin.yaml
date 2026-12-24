@@ -12060,7 +12060,7 @@ paths:
       - Modules
       summary: Install or update a plugin
       description: |-
-        Installs the given version from the store. A higher version of an installed plugin updates it and keeps its settings and data. The same or a lower version is refused (`already_installed`, `downgrade`). Needs the password again, plus a 2FA code when 2FA is on.
+        Installs the given version from the store. A higher version of an installed plugin updates it and keeps its settings and data. The same or a lower version is refused (`already_installed`, `downgrade`). Installing needs the password again, plus a 2FA code when 2FA is on. Updating a plugin that came from the store does not.
 
         Needs a signed in user: API keys get `403 api_key_not_allowed`.
 
@@ -12090,6 +12090,7 @@ paths:
                   description: The version the person reviewed.
                 password:
                   type: string
+                  description: Needed to install, not to update a plugin that came from the store.
                 code:
                   type: string
                   description: TOTP or recovery code, when 2FA is on.
@@ -12098,7 +12099,6 @@ paths:
                   default: false
               required:
               - version
-              - password
       responses:
         '201':
           description: Installed.
