@@ -39,7 +39,7 @@
     },
     "audio_variant": {
       "type": "string",
-      "description": "DASH audio representation id; empty for every audio."
+      "description": "DASH audio representation id; empty for the first one, \"none\" for no sound."
     },
     "input_args": {
       "type": "array",
@@ -84,7 +84,7 @@
         },
         "audio_variant": {
           "type": "string",
-          "description": "DASH audio representation id; empty for every audio."
+          "description": "DASH audio representation id; empty for the first one, \"none\" for no sound."
         },
         "input_args": {
           "type": "array",

@@ -28396,7 +28396,7 @@ components:
         audio_variant:
           type: string
           description: DASH sources only. Id of the audio track to play, from the probe `audio_tracks`. Empty, or an id the source
-            no longer has, plays every audio track.
+            no longer has, plays the first audio track. `none` plays the source without sound (ignored on a radio).
           examples:
           - ''
           maxLength: 128
