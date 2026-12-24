@@ -34,7 +34,12 @@
       }
     },
     "variant": {
-      "type": "string"
+      "type": "string",
+      "description": "DASH video representation id; empty for the best one."
+    },
+    "audio_variant": {
+      "type": "string",
+      "description": "DASH audio representation id; empty for every audio."
     },
     "input_args": {
       "type": "array",
@@ -47,10 +52,6 @@
   "$defs": {
     "result": {
       "type": "object",
-      "required": [
-        "stream_id",
-        "url"
-      ],
       "properties": {
         "stream_id": {
           "type": "integer"
@@ -78,7 +79,12 @@
           }
         },
         "variant": {
-          "type": "string"
+          "type": "string",
+          "description": "DASH video representation id; empty for the best one."
+        },
+        "audio_variant": {
+          "type": "string",
+          "description": "DASH audio representation id; empty for every audio."
         },
         "input_args": {
           "type": "array",
@@ -89,5 +95,5 @@
       }
     }
   },
-  "description": "Return $defs/result. The plugin alters the source fields it needs; input_args adds FFmpeg input options and passes source preparation to the plugin."
+  "description": "Return $defs/result with the fields to change; a field left out stays as it was. input_args adds FFmpeg input options and passes source preparation to the plugin; the node still selects the chosen video and audio."
 }
