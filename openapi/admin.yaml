@@ -25480,37 +25480,7 @@ components:
           type: array
           description: DASH sources only. Video qualities (representations) of the manifest, in manifest order.
           items:
-            type: object
-            properties:
-              id:
-                type: string
-                examples:
-                - '1'
-              width:
-                type: integer
-                format: int32
-                examples:
-                - 1920
-              height:
-                type: integer
-                format: int32
-                examples:
-                - 1080
-              bitrate_kbps:
-                type: integer
-                format: int32
-                examples:
-                - 4000
-              codec:
-                type: string
-                examples:
-                - avc1.640028
-              fps:
-                type: number
-                examples:
-                - 25
-            required:
-            - id
+            $ref: '#/components/schemas/DashQuality'
         error:
           type: string
           examples:
@@ -28288,6 +28258,39 @@ components:
           description: DNS over HTTPS URL. Not together with `dns`.
           examples:
           - https://cloudflare-dns.com/dns-query
+    DashQuality:
+      type: object
+      description: One video quality (representation) of a DASH source.
+      properties:
+        id:
+          type: string
+          examples:
+          - '1'
+        width:
+          type: integer
+          format: int32
+          examples:
+          - 1920
+        height:
+          type: integer
+          format: int32
+          examples:
+          - 1080
+        bitrate_kbps:
+          type: integer
+          format: int32
+          examples:
+          - 4000
+        codec:
+          type: string
+          examples:
+          - avc1.640028
+        fps:
+          type: number
+          examples:
+          - 25
+      required:
+      - id
     StreamSource:
       type: object
       properties:
@@ -28337,6 +28340,13 @@ components:
           examples:
           - ''
           maxLength: 128
+        qualities:
+          type: array
+          description: DASH sources only. The qualities the last test found, kept to show them and the chosen one. Send what the
+            probe returned; the node only uses `variant`.
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/DashQuality'
         network:
           $ref: '#/components/schemas/SourceNetwork'
         last_status:
