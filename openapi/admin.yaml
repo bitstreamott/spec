@@ -25485,6 +25485,16 @@ components:
           description: DASH sources only. Video qualities (representations) of the manifest, in manifest order.
           items:
             $ref: '#/components/schemas/DashQuality'
+        audio_tracks:
+          type: array
+          description: DASH sources only. Audio tracks of the manifest, in manifest order.
+          items:
+            $ref: '#/components/schemas/DashTrack'
+        subtitle_tracks:
+          type: array
+          description: DASH sources only. Subtitle tracks of the manifest. For information; channels play without them.
+          items:
+            $ref: '#/components/schemas/DashTrack'
         error:
           type: string
           examples:
@@ -28295,6 +28305,38 @@ components:
           - 25
       required:
       - id
+    DashTrack:
+      type: object
+      description: One audio or subtitle track (representation) of a DASH source.
+      properties:
+        id:
+          type: string
+          examples:
+          - '7'
+          maxLength: 128
+        language:
+          type: string
+          description: Language code as the manifest gives it.
+          examples:
+          - por
+          maxLength: 128
+        label:
+          type: string
+          examples:
+          - ''
+          maxLength: 128
+        codec:
+          type: string
+          examples:
+          - mp4a.40.2
+          maxLength: 128
+        bitrate_kbps:
+          type: integer
+          format: int32
+          examples:
+          - 128
+      required:
+      - id
     StreamSource:
       type: object
       properties:
@@ -28351,6 +28393,20 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/DashQuality'
+        audio_variant:
+          type: string
+          description: DASH sources only. Id of the audio track to play, from the probe `audio_tracks`. Empty, or an id the source
+            no longer has, plays every audio track.
+          examples:
+          - ''
+          maxLength: 128
+        audio_tracks:
+          type: array
+          description: DASH sources only. The audio tracks the last test found, kept to show them and the chosen one. Send what the
+            probe returned; the node only uses `audio_variant`.
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/DashTrack'
         network:
           $ref: '#/components/schemas/SourceNetwork'
         last_status:
