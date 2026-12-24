@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/filter-stream.source.schema.json",
+  "title": "stream.source filter",
+  "type": "object",
+  "required": [
+    "stream_id",
+    "url"
+  ],
+  "properties": {
+    "stream_id": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "live",
+        "radio",
+        "created"
+      ]
+    },
+    "url": {
+      "type": "string"
+    },
+    "user_agent": {
+      "type": "string"
+    },
+    "headers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "variant": {
+      "type": "string"
+    },
+    "input_args": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Extra FFmpeg input options, added before -i. The node checks each option name against its FFmpeg build capabilities."
+    }
+  },
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": [
+        "stream_id",
+        "url"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "live",
+            "radio",
+            "created"
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "variant": {
+          "type": "string"
+        },
+        "input_args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "description": "Return $defs/result. The plugin alters the source fields it needs; input_args adds FFmpeg input options and passes source preparation to the plugin."
+}

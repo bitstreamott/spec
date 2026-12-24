@@ -74,6 +74,7 @@ Chained in module id order: each module gets the previous module's output. A mod
 | `playlist` | `{"line": {"id", "username"}, "type": "m3u" or "m3u_plus", "entries": [{"kind", "id", "name", "tvg_id", "logo", "group", "url"}]}`. `kind`: live, radio, created, movie, episode. `url` holds `{username}` and `{password}` placeholders; modules never see line passwords. Return the entries to write (filter, rename, reorder, add). | `filter-playlist.schema.json` |
 | `player_api` | `{"line": {"id", "username"}, "action": "login" or the get_* action, "body": <the JSON response>}`. Return the new `body`. | `filter-player_api.schema.json` |
 | `play.authorize` | `{"line": {"id", "username"}, "kind": "live" or "radio" or "movie" or "episode", "content_id", "ip", "user_agent", "country", "asn"}`. Return `{"allow", "reason"}`; the first deny wins and the viewer gets 403 with the reason. | `filter-play.authorize.schema.json` |
+| `stream.source` | `{"stream_id", "name", "kind": "live" or "radio" or "created", "url", "user_agent", "headers", "variant"}`. Return the same object with the fields changed, including `input_args` (extra FFmpeg input options). The panel applies them to the source; the node adds the options before `-i` and lets the plugin take over source preparation. | `filter-stream.source.schema.json` |
 
 ## Events
 

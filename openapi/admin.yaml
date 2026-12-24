@@ -4036,6 +4036,10 @@ paths:
                   additionalProperties:
                     type: string
                   description: Up to 20 extra HTTP headers.
+                stream_id:
+                  type: integer
+                  format: int64
+                  description: Existing channel the source belongs to.
                 node_id:
                   type: integer
                   format: int64

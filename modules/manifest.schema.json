@@ -50,7 +50,7 @@
             "required": ["name"],
             "additionalProperties": false,
             "properties": {
-              "name": { "enum": ["playlist", "player_api", "play.authorize"] },
+              "name": { "enum": ["playlist", "player_api", "play.authorize", "stream.source"] },
               "fail_closed": { "type": "boolean", "default": false },
               "timeout_ms": { "type": "integer", "minimum": 1, "maximum": 2000, "default": 200 }
             }
