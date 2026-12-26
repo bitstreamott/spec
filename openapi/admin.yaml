@@ -9270,6 +9270,277 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /backups/destinations:
+    get:
+      operationId: listBackupDestinations
+      tags:
+      - Backups
+      summary: List backup destinations
+      description: |-
+        Places outside the server where automatic backups are also sent. Keys, passwords and tokens are never returned.
+
+        Roles: `admin`. API key scopes: `backups:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - backups:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestinationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createBackupDestination
+      tags:
+      - Backups
+      summary: Add a backup destination
+      description: |-
+        At most 3. Automatic backups are sent to every enabled destination after they finish. Files are sent encrypted, as they are on the server.
+
+        Needs the password again, and a TOTP or recovery code when two-step sign-in is on. Errors: `400 invalid_password`, `400 totp_invalid`, `409 destination_limit`, `409 host_key_mismatch`, `429 rate_limited` (5 password tries per 15 minutes).
+
+        Needs a signed in user: API keys get `403 api_key_not_allowed`.
+
+        Roles: `admin`. API key scopes: `backups:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - backups:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupDestinationCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The SSH server could not be reached (`ssh_unreachable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /backups/destinations/host-key:
+    post:
+      operationId: getBackupHostKey
+      tags:
+      - Backups
+      summary: Read the host key of an SFTP server
+      description: |-
+        Connects without logging in and returns the fingerprint. Show it to the admin and send it back as `config.host_key` once they confirm it. Later connections accept only that key.
+
+        Needs a signed in user: API keys get `403 api_key_not_allowed`.
+
+        Roles: `admin`. API key scopes: `backups:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - backups:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SSHTarget'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupHostKey'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The SSH server could not be reached (`ssh_unreachable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /backups/destinations/{id}:
+    patch:
+      operationId: updateBackupDestination
+      tags:
+      - Backups
+      summary: Change a backup destination
+      description: |-
+        `config` replaces the whole config. When something other than the folder changes in it, send the secrets again: a stored secret is never used with another server or account. Files sent to the old place stay there and are no longer deleted by the panel.
+
+        With `config` or `secrets` it needs the password again, and a TOTP or recovery code when two-step sign-in is on.
+
+        Needs a signed in user: API keys get `403 api_key_not_allowed`.
+
+        Roles: `admin`. API key scopes: `backups:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - backups:write
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackupDestinationUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The SSH server could not be reached (`ssh_unreachable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteBackupDestination
+      tags:
+      - Backups
+      summary: Remove a backup destination
+      description: |-
+        The files already sent stay where they are.
+
+        Needs a signed in user: API keys get `403 api_key_not_allowed`.
+
+        Roles: `admin`. API key scopes: `backups:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - backups:write
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /backups/destinations/{id}/test:
+    post:
+      operationId: testBackupDestination
+      tags:
+      - Backups
+      summary: Test a backup destination
+      description: |-
+        Writes a small file there, reads it back and deletes it. A failed test is a `200` with `ok: false`. It can take up to 80 seconds.
+
+        Needs a signed in user: API keys get `403 api_key_not_allowed`.
+
+        Roles: `admin`. API key scopes: `backups:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - backups:write
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupDestinationTest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /backups/{id}/send:
+    post:
+      operationId: sendBackup
+      tags:
+      - Backups
+      summary: Send a backup to the destinations now
+      description: |-
+        Queues the file for every enabled destination that does not have it. The progress is in `sends` of the backup. Errors: `409 backup_not_ready`, `409 nothing_to_send`.
+
+        Roles: `admin`. API key scopes: `backups:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - backups:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '202':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Backup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /backups/{id}/restore:
     post:
       operationId: restoreBackup
@@ -17591,12 +17862,333 @@ components:
           examples:
           - '2026-11-28T14:30:00Z'
           format: date-time
+        sends:
+          type: array
+          description: Where this file was sent, or is about to be.
+          items:
+            $ref: '#/components/schemas/BackupSend'
       required:
       - id
       - filename
       - kind
       - status
       - created_at
+      - sends
+    BackupSend:
+      type: object
+      description: One backup file at one destination.
+      properties:
+        destination_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - s3
+          - drive
+          - sftp
+          - onedrive
+          - dropbox
+        status:
+          type: string
+          description: pending waits for its turn or for the next try (with error_code set). failed gave up after 5 tries.
+          enum:
+          - pending
+          - sending
+          - sent
+          - failed
+        error_code:
+          type: string
+          enum:
+          - ''
+          - rclone_missing
+          - file_missing
+          - auth_failed
+          - permission_denied
+          - host_key_changed
+          - address_not_allowed
+          - not_found
+          - no_space
+          - unreachable
+          - timeout
+          - cleanup_failed
+          - failed
+        error:
+          type: string
+          description: The answer of the destination, in English, without secrets.
+        sent_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: RFC 3339 timestamp in UTC.
+      required:
+      - destination_id
+      - name
+      - type
+      - status
+      - error_code
+      - error
+      - sent_at
+    BackupDestinationConfig:
+      type: object
+      additionalProperties: false
+      description: The fields each type uses. The others are ignored.
+      properties:
+        folder:
+          type: string
+          description: Folder for the files. Created when missing. For sftp it can start with /.
+        endpoint:
+          type: string
+          description: s3. Address like https://s3.example.com. Empty for Amazon S3.
+        region:
+          type: string
+          description: s3. Required for Amazon S3.
+        bucket:
+          type: string
+          description: s3. An existing bucket.
+        access_key_id:
+          type: string
+          description: s3.
+        host:
+          type: string
+          description: sftp.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          description: sftp. 22 when absent.
+        user:
+          type: string
+          description: sftp.
+        host_key:
+          type: string
+          description: sftp. The fingerprint from `POST /backups/destinations/host-key` that the admin confirmed.
+        client_id:
+          type: string
+          description: drive, onedrive, dropbox. Your own app. Required for drive.
+    BackupDestinationSecrets:
+      type: object
+      additionalProperties: false
+      description: Write only. On an update, an empty field keeps the stored value.
+      properties:
+        secret_access_key:
+          type: string
+          format: password
+          description: s3.
+        password:
+          type: string
+          format: password
+          description: sftp. This or private_key.
+        private_key:
+          type: string
+          format: password
+          description: sftp. A private key without a passphrase.
+        client_secret:
+          type: string
+          format: password
+          description: drive, onedrive, dropbox. The secret of client_id.
+        token:
+          type: string
+          format: password
+          description: drive, onedrive, dropbox. What `rclone authorize` printed.
+    BackupDestination:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        type:
+          type: string
+          enum:
+          - s3
+          - drive
+          - sftp
+          - onedrive
+          - dropbox
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        enabled:
+          type: boolean
+        keep:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: How many automatic backups to keep there. Only files this panel sent are deleted.
+        config:
+          $ref: '#/components/schemas/BackupDestinationConfig'
+        last_success_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: RFC 3339 timestamp in UTC.
+        last_error_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: RFC 3339 timestamp in UTC.
+        last_error_code:
+          type: string
+          description: Empty when the last upload worked. cleanup_failed means the upload worked and an old file could not be deleted.
+          enum:
+          - ''
+          - rclone_missing
+          - file_missing
+          - auth_failed
+          - permission_denied
+          - host_key_changed
+          - address_not_allowed
+          - not_found
+          - no_space
+          - unreachable
+          - timeout
+          - cleanup_failed
+          - failed
+        last_error:
+          type: string
+      required:
+      - id
+      - name
+      - type
+      - enabled
+      - keep
+      - config
+      - last_success_at
+      - last_error_at
+      - last_error_code
+      - last_error
+    BackupDestinationList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BackupDestination'
+        limit:
+          type: integer
+          examples:
+          - 3
+        available:
+          type: boolean
+          description: false when rclone is not installed on the panel server. Nothing is sent then.
+      required:
+      - data
+      - limit
+      - available
+    BackupDestinationCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+          - s3
+          - drive
+          - sftp
+          - onedrive
+          - dropbox
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        enabled:
+          type: boolean
+        keep:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: How many automatic backups to keep there. Only files this panel sent are deleted.
+        config:
+          $ref: '#/components/schemas/BackupDestinationConfig'
+        secrets:
+          $ref: '#/components/schemas/BackupDestinationSecrets'
+        password:
+          type: string
+          format: password
+          description: The current password of the signed in panel user.
+        totp_code:
+          type: string
+          description: TOTP or recovery code. Required when two-step sign-in is on.
+      required:
+      - name
+      - type
+      - config
+      - secrets
+      - password
+    BackupDestinationUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        enabled:
+          type: boolean
+        keep:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: How many automatic backups to keep there. Only files this panel sent are deleted.
+        config:
+          $ref: '#/components/schemas/BackupDestinationConfig'
+        secrets:
+          $ref: '#/components/schemas/BackupDestinationSecrets'
+        password:
+          type: string
+          format: password
+          description: The current password of the signed in panel user.
+        totp_code:
+          type: string
+          description: TOTP or recovery code. Required when two-step sign-in is on.
+    BackupDestinationTest:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        error_code:
+          type: string
+          enum:
+          - ''
+          - rclone_missing
+          - file_missing
+          - auth_failed
+          - permission_denied
+          - host_key_changed
+          - address_not_allowed
+          - not_found
+          - no_space
+          - unreachable
+          - timeout
+          - cleanup_failed
+          - failed
+        error:
+          type: string
+          description: The answer of the destination, in English, without secrets.
+      required:
+      - ok
+      - error_code
+      - error
+    BackupHostKey:
+      type: object
+      properties:
+        fingerprint:
+          type: string
+          examples:
+          - SHA256:2vZ7hA3cQm1xk0yq6l0C1n6m2l1y0b8J5u9w3e7r4t0
+        key_type:
+          type: string
+          examples:
+          - ssh-ed25519
+      required:
+      - fingerprint
+      - key_type
     BackupList:
       type: object
       properties:
