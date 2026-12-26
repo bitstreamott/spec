@@ -42,7 +42,7 @@ From Bitstream 0.7.0. The manifest says which version it needs:
 | `filter` | `{"hook": "<name>", "data": {...}}` | `{"data": {...}}`, or `{"allow": bool, "reason": "..."}` for `play.authorize` | manifest `timeout_ms`, default 200 ms |
 | `event` | `{"id": "1732800000000-0", "type": "line.created", "at": "2026-11-28T12:00:00Z", "data": {...}}` | `{}` | 5 s |
 | `http` | `{"method": "GET", "path": "/stats", "query": "a=1", "headers": {"content-type": "application/json"}, "body": "", "user": {"id": 1, "username": "admin", "role": "admin"}, "client": false, "ip": "203.0.113.5"}` | `{"status": 200, "headers": {"content-type": "application/json"}, "body": "{...}"}` | 10 s |
-| `job` | `{"name": "tick"}` | `{}` | 60 s |
+| `job` | `{"name": "tick"}`, plus `"data"` when the schedule was made with `cron.set` | `{}` | 60 s |
 
 `data_version_from` is `null` on a fresh install, else the `data_version` the module had before (an upgrade when it is lower than the new manifest's). `http.path` is the part after `/api/v1/modules/<id>/api` (admin routes, `client: false`, `user` set) or after `/m/<id>` (client routes, `client: true`, `user: null`). `body` is the raw request or response body as a string.
 
@@ -58,12 +58,17 @@ From Bitstream 0.7.0. The manifest says which version it needs:
 | `secret.get` | `{"key": "k"}` | `{"value": "text" or null}` |
 | `secret.set` | `{"key": "k", "value": "text"}` | `{}` |
 | `secret.delete` | `{"key": "k"}` | `{}` |
+| `cron.set` | `{"name": "sync_7", "cron": "0 4 * * *", "enabled": true, "data": <JSON>}` | `{"next_run_at": "2026-12-27T04:00:00-03:00"}`, null when paused |
+| `cron.list` | `{}` | `{"items": [{"name", "cron", "enabled", "data", "next_run_at", "last_run_at", "last_error"}]}` |
+| `cron.delete` | `{"name": "sync_7"}` | `{"deleted": bool}` |
 | `lock` | `{"name": "run", "ttl_s": 60}` | `{"ok": bool}` |
 | `unlock` | `{"name": "run"}` | `{"ok": bool}` |
 | `panel` | `{}` | `{"timezone": "America/Sao_Paulo", "bitstream_version": "1.0.0", "importing": false}` |
 | `log` (notification, no id) | `{"level": "info", "msg": "text"}` | none |
 
 `api` runs the admin API (`spec/openapi/admin.yaml`, path relative to `/api/v1`) as the module's own API key: the scopes in `permissions`, 600 requests per minute, audited, never allowed to do what needs a signed in person (2FA, passwords, API keys, modules). KV: keys up to 200 characters, values up to 4 MiB, 10 000 keys per module.
+
+`cron.*` (from Bitstream 0.7.0) makes schedules while the module runs, for example one per account. `cron.set` creates the schedule, or replaces all of it when the name exists: `enabled` is true and `data` is null when left out. `"enabled": false` pauses it. At each matching minute, in the panel timezone, the module gets `job` with its `name` and `data`. Names have 1 to 32 characters of `a-z`, `0-9` and `_` and cannot repeat a job of the manifest. Up to 100 schedules per module and 64 KiB of `data` each. Schedules survive restarts and updates. Nothing runs while the module is off, and missed runs are not made up. An older panel answers `-32601`.
 
 `secret.*` keeps values up to 256 KiB encrypted in the panel database: use it for passwords and for addresses that hold one. `lock` takes a lock shared by every process of the module (a panel may run on several machines). The holder renews it by asking again, and it ends by itself after `ttl_s` (1 to 3600). `importing` says a list import of the panel is running.
 
