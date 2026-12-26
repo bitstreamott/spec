@@ -7264,7 +7264,7 @@ paths:
       - Stats
       summary: Bandwidth and watch time over time
       description: |-
-        Daily buckets from the usage aggregate. `group_by` splits the series.
+        Daily buckets from the usage aggregate. `group_by` splits the series. The answer is cached for up to 5 minutes.
 
         Roles: `admin`, `reseller`. API key scopes: `stats:read`.
       x-roles:
@@ -7347,7 +7347,10 @@ paths:
       tags:
       - Stats
       summary: Top content or lines
-      description: 'Roles: `admin`, `reseller`. API key scopes: `stats:read`.'
+      description: |-
+        With `subject=content`, `kind` limits the list to channels and radio (`live`), movies or series. A series adds up its episodes. The answer is cached for up to 5 minutes.
+
+        Roles: `admin`, `reseller`. API key scopes: `stats:read`.
       x-roles:
       - admin
       - reseller
@@ -7368,6 +7371,15 @@ paths:
           - lines
           - countries
           - user_agents
+      - name: kind
+        in: query
+        description: Only with `subject=content`. Default is everything in one list, with episodes one by one.
+        schema:
+          type: string
+          enum:
+          - live
+          - movie
+          - series
       - name: metric
         in: query
         schema:
@@ -8538,6 +8550,80 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /system/update:
+    get:
+      operationId: getUpdate
+      tags:
+      - System
+      summary: New version and update in progress
+      description: |-
+        The panel looks for a new release on GitHub every six hours. `available` is the release it can update to. While an update runs, `state` says where it is and `lines` has the end of the installer log. The panel restarts during `installing`: requests fail for a few seconds.
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PanelUpdate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: startUpdate
+      tags:
+      - System
+      summary: Update the panel
+      description: |-
+        Makes a backup, then downloads the available release from GitHub, checks it and installs it on the panel server. The panel restarts for a few seconds. bs-node changes with the gradual update, which starts by itself: viewers are not cut. System packages are not updated. Other streaming servers keep their version. Needs `password` and `totp_code`; 2FA must be on.
+
+        Errors: `409 no_update`, `409 update_running`, `503 setup_helper_unavailable` (this panel was not installed with the installer).
+
+        Owner only, in a panel session (no API keys). Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reauth'
+      responses:
+        '202':
+          description: Started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version:
+                    type: string
+                    examples:
+                    - v1.0.1
+                required:
+                - version
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          description: The setup helper does not run on this server (`setup_helper_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /system/host/services:
     get:
       operationId: listHostServices
@@ -11668,8 +11754,9 @@ paths:
                     type:
                     - string
                     - 'null'
+                    description: The newer release this panel can update to (`GET /system/update`). Admins only, null otherwise.
                     examples:
-                    - 1.0.1
+                    - v1.0.1
                 required:
                 - version
                 - api_version
@@ -22116,6 +22203,43 @@ components:
       - node_id
       - level
       - message
+    PanelUpdate:
+      type: object
+      properties:
+        version:
+          type: string
+          description: The version that runs now.
+        available:
+          type:
+          - string
+          - 'null'
+          description: The newer release, or null.
+        checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        state:
+          type: string
+          enum:
+          - idle
+          - backup
+          - installing
+          - failed
+        error:
+          type: string
+          description: Why the update did not start. Empty when the installer failed, see `lines`.
+        lines:
+          type: array
+          items:
+            type: string
+      required:
+      - version
+      - available
+      - checked_at
+      - state
+      - error
+      - lines
     Reauth:
       type: object
       properties:
@@ -22501,6 +22625,9 @@ components:
     Me:
       type: object
       properties:
+        channels_247:
+          type: boolean
+          description: The panel shows the 24/7 channels. While false, creating one answers `403 channels_247_unavailable`. Channels that exist keep playing.
         phone_country_code:
           type: string
           description: Country calling code added to client phones typed without one (settings general.phone_country_code).
