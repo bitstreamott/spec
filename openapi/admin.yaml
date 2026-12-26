@@ -2924,6 +2924,11 @@ paths:
           - yellow
           - red
           - grey
+      - name: watched
+        in: query
+        description: '`true`: only channels somebody watches now. `false`: only channels nobody watches.'
+        schema:
+          type: boolean
       - name: mode
         in: query
         schema:
@@ -3429,6 +3434,151 @@ paths:
                 $ref: '#/components/schemas/BulkResult'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /streams/restart:
+    post:
+      operationId: restartStreams
+      tags:
+      - Streams
+      summary: Restart many channels
+      description: |-
+        Puts the channels in a queue and answers at once. Give `ids` or `category_id`, one of them. The queue restarts a few at a time (setting `streaming.scheduled_restarts_at_once`), after the scheduled restarts that are due. `GET /streams/restarts` shows what still waits and what failed.
+
+        Only channels on air are queued, so a stopped channel stays stopped. `watched` is checked now and again when the turn of the channel comes. A channel that no longer matches leaves the queue without a restart. Asking again for a channel that waits does not restart it twice. Requests older than an hour are dropped when the panel starts.
+
+        Roles: `admin`. API key scopes: `streams:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids:
+                  type: array
+                  description: Channels to restart. Up to 1000.
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    type: integer
+                    format: int64
+                category_id:
+                  type: integer
+                  format: int64
+                  description: Every channel of this category.
+                watched:
+                  type: boolean
+                  description: '`false`: only channels nobody watches. `true`: only channels somebody watches. Omitted: all.'
+                ffmpeg_only:
+                  type: boolean
+                  default: false
+                  description: Changes only the ffmpeg process, without a cut for viewers, as in `/streams/{id}/restart-ffmpeg`.
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - queued
+                - skipped
+                properties:
+                  queued:
+                    type: array
+                    description: Channels in the queue.
+                    items:
+                      type: integer
+                      format: int64
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - code
+                      properties:
+                        id:
+                          type: integer
+                          format: int64
+                        code:
+                          type: string
+                          description: '`not_found` also covers a channel that is turned off.'
+                          enum:
+                          - not_found
+                          - not_running
+                          - watched
+                          - not_watched
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /streams/restarts:
+    get:
+      operationId: listStreamRestarts
+      tags:
+      - Streams
+      summary: Queue of requested restarts
+      description: |-
+        Channels asked through `POST /streams/restart` that still wait or are restarting, and those that failed in the last hour. A channel that restarted is no longer here.
+
+        Roles: `admin`. API key scopes: `streams:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - stream_id
+                      - ffmpeg_only
+                      - requested_at
+                      - failed_at
+                      - error
+                      properties:
+                        stream_id:
+                          type: integer
+                          format: int64
+                        ffmpeg_only:
+                          type: boolean
+                        requested_at:
+                          type: string
+                          format: date-time
+                        failed_at:
+                          type:
+                          - string
+                          - 'null'
+                          format: date-time
+                        error:
+                          type: string
+                          description: 'Why it failed: `no_nodes` or a code of `/streams/{id}/restart-ffmpeg`. Empty while it waits.'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
