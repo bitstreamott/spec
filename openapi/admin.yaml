@@ -6394,6 +6394,51 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /nodes/{id}/ffmpeg:
+    post:
+      operationId: installNodeFFmpeg
+      tags:
+      - Nodes
+      summary: Install one more ffmpeg version on a server
+      description: |-
+        Takes a version of `inventory.ffmpeg_install.versions`. A root helper on the server (bs-node-ffmpeg, a systemd path unit) downloads the pinned build, checks it and adds it next to the others. Version 4.4 is compiled there and takes several minutes. Running channels are not touched. Follow `inventory.ffmpeg_install.job` of the node. `409 node_offline`, `409 node_too_old` (server without the installer) or `409 ffmpeg_unavailable` (unknown version, or another install is running).
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: string
+                  maxLength: 8
+                  examples:
+                  - '7.1'
+              required:
+              - version
+      responses:
+        '202':
+          description: Requested.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /nodes/{id}/domains:
     get:
       operationId: getNodeDomains
@@ -18711,6 +18756,12 @@ components:
         dash_output:
           type: string
           enum: ['off', 'on', all_qualities]
+        ffmpeg_version:
+          type: string
+          pattern: '^(|master|\d{1,2}\.\d{1,2})$'
+          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A change restarts the channel.
+          examples:
+          - '7.1'
         archive_enabled:
           type: boolean
         archive_days:
@@ -24418,6 +24469,36 @@ components:
             required:
             - label
             - version
+        ffmpeg_install:
+          type: object
+          description: What the panel can install on this server with `POST /nodes/{id}/ffmpeg`. Absent when the server has no installer (older version).
+          properties:
+            versions:
+              type: array
+              items:
+                type: string
+              examples:
+              - ['4.4', '6.1', '7.1']
+            job:
+              type: object
+              description: The last install.
+              properties:
+                version:
+                  type: string
+                state:
+                  type: string
+                  enum: [running, done, error]
+                error:
+                  type: string
+                at:
+                  type: string
+                  format: date-time
+              required:
+              - version
+              - state
+              - at
+          required:
+          - versions
         tuning:
           $ref: '#/components/schemas/NodeTuningReport'
     NodeTuningReport:
@@ -28331,6 +28412,12 @@ components:
           description: Proxy for sources, http://host:port.
           examples:
           - ''
+        ffmpeg_version:
+          type: string
+          pattern: '^(|master|\d{1,2}\.\d{1,2})$'
+          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A change restarts the channel.
+          examples:
+          - '7.1'
         is_adult:
           type: boolean
           description: Adult channel even in a non-adult category. Lines that hide adult content do not see it. Default false.
@@ -28656,6 +28743,12 @@ components:
           description: Proxy for sources, http://host:port.
           examples:
           - ''
+        ffmpeg_version:
+          type: string
+          pattern: '^(|master|\d{1,2}\.\d{1,2})$'
+          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A change restarts the channel.
+          examples:
+          - '7.1'
         is_adult:
           type: boolean
           description: Adult channel even in a non-adult category. Lines that hide adult content do not see it. Default false.
@@ -29322,6 +29415,12 @@ components:
           description: Proxy for sources, http://host:port.
           examples:
           - ''
+        ffmpeg_version:
+          type: string
+          pattern: '^(|master|\d{1,2}\.\d{1,2})$'
+          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A change restarts the channel.
+          examples:
+          - '7.1'
         is_adult:
           type: boolean
           description: Adult channel even in a non-adult category. Lines that hide adult content do not see it. Default false.
