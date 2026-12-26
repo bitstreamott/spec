@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-connection.limit.schema.json",
+  "title": "connection.limit event data",
+  "type": "object",
+  "required": [
+    "line_id",
+    "username",
+    "max_connections",
+    "kind",
+    "content_id",
+    "ip",
+    "user_agent"
+  ],
+  "properties": {
+    "line_id": {
+      "type": "integer"
+    },
+    "username": {
+      "type": "string"
+    },
+    "max_connections": {
+      "type": "integer"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "content_id": {
+      "type": "integer"
+    },
+    "ip": {
+      "type": "string"
+    },
+    "user_agent": {
+      "type": "string"
+    }
+  }
+}

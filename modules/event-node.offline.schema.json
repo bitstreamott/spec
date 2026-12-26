@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-node.offline.schema.json",
+  "title": "node.offline event data",
+  "type": "object",
+  "required": [
+    "node_id",
+    "name",
+    "last_seen_at"
+  ],
+  "properties": {
+    "node_id": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "last_seen_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

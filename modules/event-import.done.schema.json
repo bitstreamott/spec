@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-import.done.schema.json",
+  "title": "import.done event data",
+  "type": "object",
+  "required": [
+    "import_id",
+    "created",
+    "updated",
+    "sources_added"
+  ],
+  "properties": {
+    "import_id": {
+      "type": "integer"
+    },
+    "created": {
+      "type": "integer"
+    },
+    "updated": {
+      "type": "integer"
+    },
+    "sources_added": {
+      "type": "integer"
+    }
+  }
+}

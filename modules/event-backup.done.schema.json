@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-backup.done.schema.json",
+  "title": "backup.done event data",
+  "type": "object",
+  "required": [
+    "backup_id",
+    "filename",
+    "size_bytes"
+  ],
+  "properties": {
+    "backup_id": {
+      "type": "integer"
+    },
+    "filename": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "integer"
+    }
+  }
+}

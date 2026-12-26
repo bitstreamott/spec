@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-ticket.created.schema.json",
+  "title": "ticket.created event data",
+  "type": "object",
+  "required": [
+    "ticket_id",
+    "user_id",
+    "username",
+    "subject",
+    "priority"
+  ],
+  "properties": {
+    "ticket_id": {
+      "type": "integer"
+    },
+    "user_id": {
+      "type": "integer"
+    },
+    "username": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "priority": {
+      "type": "string"
+    }
+  }
+}

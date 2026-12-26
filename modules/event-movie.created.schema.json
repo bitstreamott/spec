@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-movie.created.schema.json",
+  "title": "movie.created event data",
+  "type": "object",
+  "required": [
+    "movie_id",
+    "name"
+  ],
+  "properties": {
+    "movie_id": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    }
+  }
+}

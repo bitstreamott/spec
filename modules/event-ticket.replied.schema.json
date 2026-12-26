@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-ticket.replied.schema.json",
+  "title": "ticket.replied event data",
+  "type": "object",
+  "required": [
+    "ticket_id",
+    "user_id",
+    "subject",
+    "author_id",
+    "from_staff"
+  ],
+  "properties": {
+    "ticket_id": {
+      "type": "integer"
+    },
+    "user_id": {
+      "type": "integer"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "author_id": {
+      "type": "integer"
+    },
+    "from_staff": {
+      "type": "boolean"
+    }
+  }
+}

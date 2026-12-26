@@ -71,7 +71,7 @@
         "events": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "enum": ["line.created", "stream.failed", "stream.failover"] }
+          "items": { "enum": ["line.created", "stream.failed", "stream.failover", "line.renewed", "line.updated", "line.enabled", "line.disabled", "line.banned", "line.unbanned", "line.deleted", "line.expiring", "line.expired", "connection.started", "connection.ended", "connection.limit", "stream.recovered", "node.offline", "node.online", "ticket.created", "ticket.replied", "user.credits", "movie.created", "series.created", "episode.created", "import.done", "backup.done", "backup.failed"] }
         }
       }
     },

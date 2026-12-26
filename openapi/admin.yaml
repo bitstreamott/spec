@@ -12635,6 +12635,67 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /modules/notices:
+    get:
+      operationId: listModuleNotices
+      tags:
+      - Modules
+      summary: Notices of modules
+      description: |-
+        What enabled modules want the admin to know, newest first. The panel shows them in the bell and on the Alerts page. Empty in safe mode.
+
+        Roles: `admin`. API key scopes: `modules:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - modules:read
+      responses:
+        '200':
+          description: Notices.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ModuleNotice'
+                required:
+                - data
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /modules/{module_id}/notices/{key}:
+    parameters:
+    - $ref: '#/components/parameters/ModuleId'
+    - name: key
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[a-z0-9_]{1,32}$
+    delete:
+      operationId: dismissModuleNotice
+      tags:
+      - Modules
+      summary: Remove a notice
+      description: |-
+        Removes a notice for everyone. The module may show it again.
+
+        Roles: `admin`. API key scopes: `modules:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - modules:write
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /modules/{module_id}:
     parameters:
     - $ref: '#/components/parameters/ModuleId'
@@ -30802,6 +30863,54 @@ components:
       required:
       - safe_mode
       - safe_mode_env
+    ModuleNotice:
+      type: object
+      properties:
+        module_id:
+          type: string
+        module_name:
+          type: string
+        key:
+          type: string
+          description: Chosen by the module, unique in it.
+        level:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+        title:
+          type: object
+          description: Text by language (en, pt-BR, es). en is always there.
+          additionalProperties:
+            type: string
+        body:
+          type:
+          - object
+          - 'null'
+          description: Longer text by language, null when there is none.
+          additionalProperties:
+            type: string
+        link:
+          type: string
+          description: Page of the panel to open, empty when there is none.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+          description: When the text, level or link last changed.
+      required:
+      - module_id
+      - module_name
+      - key
+      - level
+      - title
+      - body
+      - link
+      - created_at
+      - updated_at
     ModuleUI:
       type: object
       properties:

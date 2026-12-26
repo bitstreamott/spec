@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-episode.created.schema.json",
+  "title": "episode.created event data",
+  "type": "object",
+  "required": [
+    "episode_id",
+    "series_id",
+    "season",
+    "episode",
+    "title"
+  ],
+  "properties": {
+    "episode_id": {
+      "type": "integer"
+    },
+    "series_id": {
+      "type": "integer"
+    },
+    "season": {
+      "type": "integer"
+    },
+    "episode": {
+      "type": "integer"
+    },
+    "title": {
+      "type": "string"
+    }
+  }
+}

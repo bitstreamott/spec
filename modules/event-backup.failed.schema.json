@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-backup.failed.schema.json",
+  "title": "backup.failed event data",
+  "type": "object",
+  "required": [
+    "backup_id",
+    "filename",
+    "error"
+  ],
+  "properties": {
+    "backup_id": {
+      "type": "integer"
+    },
+    "filename": {
+      "type": "string"
+    },
+    "error": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-connection.ended.schema.json",
+  "title": "connection.ended event data",
+  "type": "object",
+  "required": [
+    "session_id",
+    "line_id",
+    "kind",
+    "content_id",
+    "node_id",
+    "ip",
+    "user_agent",
+    "reason",
+    "seconds",
+    "bytes"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "line_id": {
+      "type": "integer"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "content_id": {
+      "type": "integer"
+    },
+    "node_id": {
+      "type": "integer"
+    },
+    "ip": {
+      "type": "string"
+    },
+    "user_agent": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "seconds": {
+      "type": "integer"
+    },
+    "bytes": {
+      "type": "integer"
+    }
+  }
+}

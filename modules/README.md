@@ -40,7 +40,7 @@ From Bitstream 0.7.0. The manifest says which version it needs:
 |---|---|---|---|
 | `init` | `{"protocol": 2, "module_id": "hello", "version": "1.0.0", "bitstream_version": "1.0.0", "settings": {}, "data_version_from": null}` | `{}` | 10 s |
 | `filter` | `{"hook": "<name>", "data": {...}}` | `{"data": {...}}`, or `{"allow": bool, "reason": "..."}` for `play.authorize` | manifest `timeout_ms`, default 200 ms |
-| `event` | `{"id": "1732800000000-0", "type": "line.created", "at": "2026-11-28T12:00:00Z", "data": {...}}` | `{}` | 5 s |
+| `event` | `{"id": "1732800000000-0", "type": "line.created", "at": "2026-11-28T12:00:00Z", "module": null, "data": {...}}` | `{}` | 5 s |
 | `http` | `{"method": "GET", "path": "/stats", "query": "a=1", "headers": {"content-type": "application/json"}, "body": "", "user": {"id": 1, "username": "admin", "role": "admin"}, "client": false, "ip": "203.0.113.5"}` | `{"status": 200, "headers": {"content-type": "application/json"}, "body": "{...}"}` | 10 s |
 | `job` | `{"name": "tick"}`, plus `"data"` when the schedule was made with `cron.set` | `{}` | 60 s |
 
@@ -61,6 +61,8 @@ From Bitstream 0.7.0. The manifest says which version it needs:
 | `cron.set` | `{"name": "sync_7", "cron": "0 4 * * *", "enabled": true, "data": <JSON>}` | `{"next_run_at": "2026-12-27T04:00:00-03:00"}`, null when paused |
 | `cron.list` | `{}` | `{"items": [{"name", "cron", "enabled", "data", "next_run_at", "last_run_at", "last_error"}]}` |
 | `cron.delete` | `{"name": "sync_7"}` | `{"deleted": bool}` |
+| `notice.set` | `{"key": "sync", "level": "warning", "title": "Sync failed", "body": null, "link": "/ext/hello", "ttl_s": 2592000}` | `{}` |
+| `notice.clear` | `{"key": "sync"}` | `{"cleared": bool}` |
 | `lock` | `{"name": "run", "ttl_s": 60}` | `{"ok": bool}` |
 | `unlock` | `{"name": "run"}` | `{"ok": bool}` |
 | `panel` | `{}` | `{"timezone": "America/Sao_Paulo", "bitstream_version": "1.0.0", "importing": false}` |
@@ -69,6 +71,8 @@ From Bitstream 0.7.0. The manifest says which version it needs:
 `api` runs the admin API (`spec/openapi/admin.yaml`, path relative to `/api/v1`) as the module's own API key: the scopes in `permissions`, 600 requests per minute, audited, never allowed to do what needs a signed in person (2FA, passwords, API keys, modules). KV: keys up to 200 characters, values up to 4 MiB, 10 000 keys per module.
 
 `cron.*` (from Bitstream 0.7.0) makes schedules while the module runs, for example one per account. `cron.set` creates the schedule, or replaces all of it when the name exists: `enabled` is true and `data` is null when left out. `"enabled": false` pauses it. At each matching minute, in the panel timezone, the module gets `job` with its `name` and `data`. Names have 1 to 32 characters of `a-z`, `0-9` and `_` and cannot repeat a job of the manifest. Up to 100 schedules per module and 64 KiB of `data` each. Schedules survive restarts and updates. Nothing runs while the module is off, and missed runs are not made up. An older panel answers `-32601`.
+
+`notice.*` (from Bitstream 0.7.0) shows a notice to the admins, in the bell and on the Alerts page. `notice.set` creates it, or replaces it when the `key` exists. `level` is `info` (default), `warning` or `critical`. `title` (up to 200 characters) and `body` (up to 1000) are a text, or texts by language with `en`: `{"en": "Sync failed", "pt-BR": "A sincronização falhou"}`. `link` is a page of the panel and starts with `/`. It ends by itself after `ttl_s` (60 to 7 776 000, default 30 days) and leaves the screen while the module is off. Setting the same notice again does not mark it as unread. An admin can remove it: a later `notice.set` shows it again. Up to 50 per module.
 
 `secret.*` keeps values up to 256 KiB encrypted in the panel database: use it for passwords and for addresses that hold one. `lock` takes a lock shared by every process of the module (a panel may run on several machines). The holder renews it by asking again, and it ends by itself after `ttl_s` (1 to 3600). `importing` says a list import of the panel is running.
 
@@ -104,13 +108,50 @@ Chained in module id order: each module gets the previous module's output. A mod
 
 ## Events
 
-At-least-once: the same event can arrive twice after a crash; use `id` to dedupe.
+At-least-once: the same event can arrive twice after a crash; use `id` to dedupe. The data of each type is in `event-<type>.schema.json`. `module` is the id of the module whose `api` call caused the event, else null: a module that changes lines on `line.updated` checks it to not answer itself.
 
-| Type | Data | Schema |
+A module needs the permission of an event to declare it. The first three are older than this rule. The rest came with Bitstream 0.7.0: an older panel refuses to install a module that declares one.
+
+| Type | Permission | Data |
 |---|---|---|
-| `line.created` | `{"line_id", "username", "owner_id", "package_id", "exp_date", "max_connections", "trial"}` | `event-line.created.schema.json` |
-| `stream.failed` | `{"stream_id", "node_id", "state": "error", "reason", "error"}` | `event-stream.failed.schema.json` |
-| `stream.failover` | `{"stream_id", "node_id", "state": "fallback", "source_index", "reason"}` | `event-stream.failover.schema.json` |
+| `line.created` | none | line fields |
+| `stream.failed` | none | `{"stream_id", "node_id", "state": "error", "reason", "error"}` |
+| `stream.failover` | none | `{"stream_id", "node_id", "state": "fallback", "source_index", "reason"}` |
+| `line.renewed` | `lines:read` | line fields plus `{"periods", "credits_charged"}` |
+| `line.updated` | `lines:read` | line fields plus `{"fields"}` |
+| `line.enabled` | `lines:read` | line fields |
+| `line.disabled` | `lines:read` | line fields plus `{"reason"}` |
+| `line.banned` | `lines:read` | line fields |
+| `line.unbanned` | `lines:read` | line fields |
+| `line.deleted` | `lines:read` | `{"line_id", "username"}` |
+| `line.expiring` | `lines:read` | line fields plus `{"days"}` |
+| `line.expired` | `lines:read` | line fields |
+| `connection.started` | `connections:read` | `{"session_id", "line_id", "kind", "content_id", "node_id", "ip", "user_agent"}` |
+| `connection.ended` | `connections:read` | `{"session_id", "line_id", "kind", "content_id", "node_id", "ip", "user_agent", "reason", "seconds", "bytes"}` |
+| `connection.limit` | `connections:read` | `{"line_id", "username", "max_connections", "kind", "content_id", "ip", "user_agent"}` |
+| `stream.recovered` | `streams:read` | `{"stream_id", "node_id", "source_index"}` |
+| `node.offline` | `nodes:read` | `{"node_id", "name", "last_seen_at"}` |
+| `node.online` | `nodes:read` | `{"node_id", "name"}` |
+| `ticket.created` | `tickets:read` | `{"ticket_id", "user_id", "username", "subject", "priority"}` |
+| `ticket.replied` | `tickets:read` | `{"ticket_id", "user_id", "subject", "author_id", "from_staff"}` |
+| `user.credits` | `users:read` | `{"user_id", "amount", "balance", "actor_id", "note"}` |
+| `movie.created` | `vod:read` | `{"movie_id", "name"}` |
+| `series.created` | `vod:read` | `{"series_id", "name"}` |
+| `episode.created` | `vod:read` | `{"episode_id", "series_id", "season", "episode", "title"}` |
+| `import.done` | `vod:read` | `{"import_id", "created", "updated", "sources_added"}` |
+| `backup.done` | `backups:read` | `{"backup_id", "filename", "size_bytes"}` |
+| `backup.failed` | `backups:read` | `{"backup_id", "filename", "error"}` |
+
+Line fields: `line_id`, `username`, `owner_id`, `package_id`, `exp_date`, `max_connections`, `trial`.
+
+- `line.updated`: `fields` has the names of the changed fields. An admin who types a new date sends this one, not `line.renewed`. A save that turns the line on or off also sends `line.enabled` or `line.disabled`.
+- `line.disabled`: `reason` is `manual`, `detection` or `expired`.
+- `line.expiring`: sent 7, 3 and 1 days before the end (`days`). Not sent for lines created with less time than that. `line.expired`: sent when the time ends. Both only for lines that are on, once each, checked every minute. A panel that was off tells the last 24 hours when it comes back.
+- `connection.started` and `connection.ended`: viewers of the servers. Content that the app opens directly at the source has none. A viewer who opens too slowly may have only the end. `kind` is `live`, `radio`, `movie` or `episode`.
+- `connection.limit`: a viewer was refused because the line has all its connections in use. At most once a minute per line.
+- `stream.recovered`: a channel that failed plays again, also when it plays from a backup source.
+- `node.offline`: a server is offline for a minute or more. `node.online`: a server told as offline is back.
+- `movie.created`, `series.created`, `episode.created`: made one by one. A list import sends one `import.done`.
 
 ## Frontend
 

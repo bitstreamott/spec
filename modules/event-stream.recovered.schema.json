@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-stream.recovered.schema.json",
+  "title": "stream.recovered event data",
+  "type": "object",
+  "required": [
+    "stream_id",
+    "node_id",
+    "source_index"
+  ],
+  "properties": {
+    "stream_id": {
+      "type": "integer"
+    },
+    "node_id": {
+      "type": "integer"
+    },
+    "source_index": {
+      "type": "integer"
+    }
+  }
+}

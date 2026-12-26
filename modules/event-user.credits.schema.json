@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/event-user.credits.schema.json",
+  "title": "user.credits event data",
+  "type": "object",
+  "required": [
+    "user_id",
+    "amount",
+    "balance",
+    "actor_id",
+    "note"
+  ],
+  "properties": {
+    "user_id": {
+      "type": "integer"
+    },
+    "amount": {
+      "type": "number"
+    },
+    "balance": {
+      "type": "number"
+    },
+    "actor_id": {
+      "type": "integer"
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}
