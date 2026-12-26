@@ -29,10 +29,30 @@ From Bitstream 0.7.0. The manifest says which version it needs:
 - Versions: `3.11`, `3.12`, `3.13`, `3.14`. Nothing else can be asked for.
 - The panel uses `/usr/bin/python3.12` (or `/usr/local/bin`) when it is there and complete. If not, it downloads a build fixed by its sha256 to its own folder before it installs the plugin. It never changes the Python of the server.
 - A backend file that ends in `.py` is started with that Python. A backend in another language finds it in `BS_PYTHON`, for example to run a script it saved in `BS_DATA_DIR`.
-- Modules next to the script can be imported. Pure Python libraries go in the package, next to it.
-- For libraries with compiled parts, make a venv in the data folder: `"$BS_PYTHON" -m venv "$BS_DATA_DIR/venv"`. Do it after `init` was answered: `init` has 10 s. Pin the versions and use `pip install --require-hashes`.
+- Modules next to the script can be imported.
 - stdout carries JSON-RPC only. Use `print(..., file=sys.stderr)` for the log, and give other programs their own stdout.
 - An older panel refuses a manifest with `requires`. Set `"bitstream": ">=0.7.0 <2.0.0"`.
+
+### Python libraries
+
+The panel installs libraries from PyPI for the plugin. Each one is declared twice: to be installed, and to be removed on uninstall.
+
+```json
+"requires": {
+  "python": "3.12",
+  "python_packages": { "requests": "2.32.3", "certifi": "2024.8.30", "charset-normalizer": "3.4.0", "idna": "3.10", "urllib3": "2.2.3" }
+},
+"uninstall": { "python_packages": ["requests", "certifi", "charset-normalizer", "idna", "urllib3"] }
+```
+
+- Names are in lowercase with `-`. Versions are exact. At most 60.
+- The two lists must have the same names. If not, the manifest is refused.
+- Only what is declared is downloaded. A dependency that is not declared stops the install, and the error names it. `pip freeze` in a clean venv gives the full list.
+- Only ready made packages (wheels) are used. Nothing is compiled on the server.
+- They are installed before the plugin changes. When one fails, the install stops with `python_packages_failed` and the reason. An update that fails leaves the old version running.
+- They live in the folder of the plugin, one set per version. The server and the other plugins do not see them. Uninstalling removes them, also when the data is kept.
+- `BS_PYTHON` is the Python that has them, so scripts saved in `BS_DATA_DIR` can import them too.
+- `pip install` inside the plugin downloads nothing: `PIP_NO_INDEX` is set.
 
 ## Control to module
 

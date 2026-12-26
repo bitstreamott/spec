@@ -3891,6 +3891,73 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /streams/{id}/restart-ffmpeg:
+    post:
+      operationId: restartStreamFFmpeg
+      tags:
+      - Streams
+      summary: Change the ffmpeg process without a cut
+      description: |-
+        Starts a second ffmpeg on the source on air, waits for its picture (up to 20 s) and puts it on air in place of the running one. Viewers may see a few seconds again. The new process uses the saved config. If it does not get ready the running one stays and the server answers `accepted: false`. The source sees two connections for a few seconds.
+
+        Roles: `admin`. API key scopes: `streams:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NodeTarget'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        node_id:
+                          type: integer
+                          format: int64
+                        accepted:
+                          type: boolean
+                        error:
+                          type: string
+                        code:
+                          type: string
+                          description: error as a code to translate.
+                          enum:
+                          - not_assigned
+                          - node_offline
+                          - node_error
+                          - node_too_old
+                          - not_running
+                          - no_process
+                          - no_slot
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`no_nodes`: the stream is not assigned to any node yet.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /streams/{id}/switch-standby:
     post:
       operationId: switchStreamStandby
@@ -12470,7 +12537,7 @@ paths:
       - Modules
       summary: Install or update a plugin
       description: |-
-        Installs the given version from the store. A higher version of an installed plugin updates it and keeps its settings and data. The same or a lower version is refused (`already_installed`, `downgrade`). When the plugin needs a Python that the server does not have, the panel downloads it first; `503 python_unavailable` when that fails, and nothing changes. Installing needs the password again, plus a 2FA code when 2FA is on. Updating a plugin that came from the store does not.
+        Installs the given version from the store. A higher version of an installed plugin updates it and keeps its settings and data. The same or a lower version is refused (`already_installed`, `downgrade`). When the plugin needs a Python that the server does not have, the panel downloads it first; `503 python_unavailable` when that fails, and nothing changes. The Python libraries it declares are installed next, in its own folder; `503 python_packages_failed` when that fails, with the reason in `details.detail`, and nothing changes. Installing needs the password again, plus a 2FA code when 2FA is on. Updating a plugin that came from the store does not.
 
         Needs a signed in user: API keys get `403 api_key_not_allowed`.
 
@@ -12529,7 +12596,7 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
-          description: The store could not be reached (`store_unreachable`), or it sent a package that cannot be used (`package_refused`). Nothing was installed.
+          description: The store could not be reached (`store_unreachable`), it sent a package that cannot be used (`package_refused`), or the Python (`python_unavailable`) or the Python libraries (`python_packages_failed`) of the plugin could not be installed. Nothing was installed.
           content:
             application/json:
               schema:
@@ -12774,7 +12841,9 @@ paths:
       - Modules
       summary: Uninstall a module
       description: |-
-        Stops it, removes its files, settings and API key. Its data (`module_kv`) is deleted unless `keep_data=true`.
+        Stops it, removes its files, settings, API key and Python libraries. Its data (`module_kv`) is deleted unless `keep_data=true`.
+
+        When the libraries cannot be removed the answer is `500 python_packages_not_removed` and the plugin stays on the list, stopped. Send the request again.
 
         Needs a signed in user: API keys get `403 api_key_not_allowed`.
 
@@ -18759,9 +18828,14 @@ components:
         ffmpeg_version:
           type: string
           pattern: '^(|master|\d{1,2}\.\d{1,2})$'
-          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A change restarts the channel.
+          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A running channel takes a change on its next start or restart (`POST /streams/{id}/restart-ffmpeg` does it without a cut).
           examples:
           - '7.1'
+        scheduled_restart:
+          oneOf:
+          - $ref: '#/components/schemas/ScheduledRestart'
+          - type: 'null'
+          description: Restart of the channel on a schedule. Null (default) is off. Not for created channels nor for mode direct.
         archive_enabled:
           type: boolean
         archive_days:
@@ -18816,7 +18890,7 @@ components:
         restart:
           type: boolean
           default: false
-          description: Restart running streams now when `mode` or `dash_output` changed. False lets them pick it up on their next start.
+          description: Restart running streams now when `mode`, `dash_output` or `ffmpeg_version` changed. False lets them pick it up on their next start.
     VodMassEdit:
       type: object
       description: '`params` of the movies, series and episodes bulk `update` action. A field left out stays as it is. Movies take every field,
@@ -27679,6 +27753,14 @@ components:
           examples:
           - 2000
           format: int32
+        scheduled_restarts_at_once:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: Channels that scheduled restarts work on at the same time. The others wait in line. Default 2.
+          examples:
+          - 2
+          format: int32
         default_user_agent:
           type: string
           examples:
@@ -28415,9 +28497,39 @@ components:
         ffmpeg_version:
           type: string
           pattern: '^(|master|\d{1,2}\.\d{1,2})$'
-          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A change restarts the channel.
+          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A running channel takes a change on its next start or restart (`POST /streams/{id}/restart-ffmpeg` does it without a cut).
           examples:
           - '7.1'
+        scheduled_restart:
+          oneOf:
+          - $ref: '#/components/schemas/ScheduledRestart'
+          - type: 'null'
+          description: Restart of the channel on a schedule. Null (default) is off. Not for created channels nor for mode direct.
+        scheduled_restart_state:
+          type: object
+          readOnly: true
+          description: Where the channel stands in the queue of scheduled restarts. Only in `GET /streams/{id}`, a few seconds after a schedule was saved.
+          properties:
+            next_at:
+              type: string
+              format: date-time
+              description: Next restart. In the past while it waits its turn (`streaming.scheduled_restarts_at_once`).
+            tries:
+              type: integer
+              description: Failed attempts of the current restart. It is tried again every 10 minutes, for one hour.
+            last_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            last_error:
+              type: string
+              description: Why the last attempt failed, a code of `POST /streams/{id}/restart-ffmpeg` or `no_nodes`. Empty when it worked.
+          required:
+          - next_at
+          - tries
+          - last_at
+          - last_error
         is_adult:
           type: boolean
           description: Adult channel even in a non-adult category. Lines that hide adult content do not see it. Default false.
@@ -28746,9 +28858,14 @@ components:
         ffmpeg_version:
           type: string
           pattern: '^(|master|\d{1,2}\.\d{1,2})$'
-          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A change restarts the channel.
+          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A running channel takes a change on its next start or restart (`POST /streams/{id}/restart-ffmpeg` does it without a cut).
           examples:
           - '7.1'
+        scheduled_restart:
+          oneOf:
+          - $ref: '#/components/schemas/ScheduledRestart'
+          - type: 'null'
+          description: Restart of the channel on a schedule. Null (default) is off. Not for created channels nor for mode direct.
         is_adult:
           type: boolean
           description: Adult channel even in a non-adult category. Lines that hide adult content do not see it. Default false.
@@ -28935,6 +29052,47 @@ components:
       required:
       - data
       - meta
+    ScheduledRestart:
+      type: object
+      description: Set `every_hours` or `times`, not both. With neither it is off.
+      properties:
+        every_hours:
+          type: integer
+          minimum: 0
+          maximum: 720
+          default: 0
+          description: Hours from one restart to the next, counted from when the last one ended.
+          examples:
+          - 12
+        times:
+          type: array
+          maxItems: 28
+          default: []
+          description: Times of day on some weekdays, in the panel timezone.
+          items:
+            type: object
+            required:
+            - days
+            - at
+            properties:
+              days:
+                type: array
+                minItems: 1
+                maxItems: 7
+                description: Weekdays, 0 is Sunday.
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 6
+              at:
+                type: string
+                pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+                examples:
+                - '04:30'
+        ffmpeg_only:
+          type: boolean
+          default: false
+          description: Change only the ffmpeg process, without a cut, as `POST /streams/{id}/restart-ffmpeg` does. False restarts the channel, with a short gap.
     StandbyWindow:
       type: object
       required:
@@ -29418,9 +29576,14 @@ components:
         ffmpeg_version:
           type: string
           pattern: '^(|master|\d{1,2}\.\d{1,2})$'
-          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A change restarts the channel.
+          description: ffmpeg build of this channel, one of `GET /system/ffmpeg`. Empty uses the build of the server. A server that does not have it uses its newest build. A running channel takes a change on its next start or restart (`POST /streams/{id}/restart-ffmpeg` does it without a cut).
           examples:
           - '7.1'
+        scheduled_restart:
+          oneOf:
+          - $ref: '#/components/schemas/ScheduledRestart'
+          - type: 'null'
+          description: Restart of the channel on a schedule. Null (default) is off. Not for created channels nor for mode direct.
         is_adult:
           type: boolean
           description: Adult channel even in a non-adult category. Lines that hide adult content do not see it. Default false.
@@ -30697,7 +30860,21 @@ components:
           - string
           - 'null'
           description: Name of the trusted key that signed it.
+        python_packages:
+          type: array
+          description: Python libraries it declares, by name. They are installed only for this plugin and removed with it.
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              version:
+                type: string
+            required:
+            - name
+            - version
       required:
+      - python_packages
       - id
       - name
       - version
@@ -30737,6 +30914,9 @@ components:
             description: 'Empty, or why it was turned off automatically (`crashed`, `timeouts`, `errors`), or because it may not run: `file_install_off` (it was installed from a file, install it from the store), `no_grant`, `grant_ended`, `store_stale`, `license_revoked`.'
           last_error:
             type: string
+          python_packages_installed:
+            type: boolean
+            description: The libraries of `python_packages` are installed on this panel machine. False when it declares none, or when installing them failed (`last_error` says why). Turning the plugin on tries again.
           settings:
             type: object
             additionalProperties: true
