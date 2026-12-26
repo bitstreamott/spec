@@ -6,12 +6,33 @@ A module is a zip with `module.json` (schema: `manifest.schema.json`), an option
 
 ## Backend transport
 
-- bs-control starts `backend.exec["<goos>/<goarch>"]` with the module folder as working directory and a clean environment (`PATH`, `HOME`, `BS_MODULE_ID`).
+- bs-control starts `backend.exec["<goos>/<goarch>"]` with the module folder as working directory and a clean environment (`PATH`, `HOME`, `BS_MODULE_ID`, `BS_DATA_DIR`, and `BS_PYTHON` when the manifest asks for Python).
 - JSON-RPC 2.0, one JSON object per line, UTF-8, on stdin (control to module) and stdout (module to control). Max 16 MiB per message.
 - stderr lines are kept in the module log (last 500, 24 h). Never write anything else than JSON-RPC to stdout.
 - Both sides send requests. Ids are chosen by the sender and only need to be unique among its pending requests.
 - Errors use JSON-RPC error objects (`-32601` unknown method, `-32602` bad params, `-32000` anything else).
 - The control closes stdin to stop the module and kills it 5 s later.
+
+## Files
+
+`BS_DATA_DIR` is a folder of the module on the server. It can write files there and run programs from there. An update keeps it. Uninstalling deletes it, unless the admin chooses to keep the data. It is not part of the panel backup and each panel machine has its own, so keep what must not be lost in `kv.*`. The module folder itself is replaced on every update: do not write there.
+
+## Python
+
+From Bitstream 0.7.0. The manifest says which version it needs:
+
+```json
+"requires": { "python": "3.12" },
+"backend": { "exec": { "linux/amd64": "backend/main.py", "linux/arm64": "backend/main.py" } }
+```
+
+- Versions: `3.11`, `3.12`, `3.13`, `3.14`. Nothing else can be asked for.
+- The panel uses `/usr/bin/python3.12` (or `/usr/local/bin`) when it is there and complete. If not, it downloads a build fixed by its sha256 to its own folder before it installs the plugin. It never changes the Python of the server.
+- A backend file that ends in `.py` is started with that Python. A backend in another language finds it in `BS_PYTHON`, for example to run a script it saved in `BS_DATA_DIR`.
+- Modules next to the script can be imported. Pure Python libraries go in the package, next to it.
+- For libraries with compiled parts, make a venv in the data folder: `"$BS_PYTHON" -m venv "$BS_DATA_DIR/venv"`. Do it after `init` was answered: `init` has 10 s. Pin the versions and use `pip install --require-hashes`.
+- stdout carries JSON-RPC only. Use `print(..., file=sys.stderr)` for the log, and give other programs their own stdout.
+- An older panel refuses a manifest with `requires`. Set `"bitstream": ">=0.7.0 <2.0.0"`.
 
 ## Control to module
 

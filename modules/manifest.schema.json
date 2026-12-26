@@ -29,7 +29,19 @@
           "minProperties": 1,
           "propertyNames": { "pattern": "^[a-z0-9]+/[a-z0-9]+$" },
           "additionalProperties": { "type": "string" },
-          "description": "goos/goarch to a file in the package."
+          "description": "goos/goarch to a file in the package. A file that ends in .py runs with the Python of requires.python."
+        }
+      }
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Programs of the server the backend needs. The panel finds or installs them before the plugin.",
+      "properties": {
+        "python": {
+          "type": "string",
+          "pattern": "^3\\.[0-9]{1,2}$",
+          "description": "Python version, major and minor. Bitstream 0.7.0 has 3.11, 3.12, 3.13 and 3.14."
         }
       }
     },

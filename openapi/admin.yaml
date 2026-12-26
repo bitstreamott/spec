@@ -12418,7 +12418,7 @@ paths:
       - Modules
       summary: Install or update a plugin
       description: |-
-        Installs the given version from the store. A higher version of an installed plugin updates it and keeps its settings and data. The same or a lower version is refused (`already_installed`, `downgrade`). Installing needs the password again, plus a 2FA code when 2FA is on. Updating a plugin that came from the store does not.
+        Installs the given version from the store. A higher version of an installed plugin updates it and keeps its settings and data. The same or a lower version is refused (`already_installed`, `downgrade`). When the plugin needs a Python that the server does not have, the panel downloads it first; `503 python_unavailable` when that fails, and nothing changes. Installing needs the password again, plus a 2FA code when 2FA is on. Updating a plugin that came from the store does not.
 
         Needs a signed in user: API keys get `403 api_key_not_allowed`.
 
@@ -30599,7 +30599,7 @@ components:
             description: Set when this would upgrade an installed module.
           problems:
             type: array
-            description: Codes that block the install (incompatible, downgrade, already_installed, no_backend_for_platform).
+            description: Codes that block the install (incompatible, downgrade, already_installed, no_backend_for_platform, python_unsupported).
             items:
               type: string
           warnings:
@@ -30607,10 +30607,30 @@ components:
             description: Codes worth a look (client_routes, fail_closed).
             items:
               type: string
+          python:
+            type:
+            - object
+            - 'null'
+            description: The Python this plugin gets on this server. Null when it needs none, or when `problems` has `python_unsupported`.
+            properties:
+              version:
+                type: string
+                description: Full version, like 3.12.3.
+              source:
+                type: string
+                enum:
+                - system
+                - installed
+                - download
+                description: '`system` is the Python of the server. `installed` was downloaded by the panel before. `download` is downloaded during the install.'
+            required:
+            - version
+            - source
         required:
         - installed_version
         - problems
         - warnings
+        - python
     StoreVerdict:
       type: object
       description: Whether this panel's license may use the plugin now.
