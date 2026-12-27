@@ -125,6 +125,23 @@ Chained in module id order: each module gets the previous module's output. A mod
 | `player_api` | `{"line": {"id", "username"}, "action": "login" or the get_* action, "body": <the JSON response>}`. Return the new `body`. | `filter-player_api.schema.json` |
 | `play.authorize` | `{"line": {"id", "username"}, "kind": "live" or "radio" or "movie" or "episode", "content_id", "ip", "user_agent", "country", "asn"}`. Return `{"allow", "reason"}`; the first deny wins and the viewer gets 403 with the reason. | `filter-play.authorize.schema.json` |
 | `stream.source` | `{"stream_id", "name", "kind": "live" or "radio" or "created", "url", "user_agent", "headers", "variant", "audio_variant"}`. Return the fields to change, including `input_args` (extra FFmpeg input options); a field left out stays as it was. The node adds the options before `-i` and selects the chosen video and audio (`variant`, `audio_variant`, where `none` means no sound). FFmpeg reads a DASH source through the node, which downloads each segment whole and tries again on errors. It opens the address directly when `input_args` has network options (`-http_proxy`, `-headers`, `-cookies`, `-user_agent`, `-referer`) or when the node cannot read the manifest. To keep the node in the path, return `user_agent` and `headers` instead. | `filter-stream.source.schema.json` |
+| `stream.url` | `{"stream_id", "source_id", "name", "kind": "live" or "radio", "position", "node_id", "url", "error", "reason", "attempt"}`. Return `{"url": "https://..."}`, or `{"url": null}` when there is none. See below. | `filter-stream.url.schema.json` |
+
+### stream.url: a new URL for a source that failed
+
+From Bitstream 0.7.0, permission `streams:write`. An older panel refuses to install a module that declares it. This filter is not chained: the panel calls only the module chosen in the source (`url_module`), and only while the source has it turned on (`url_module_on`).
+
+1. The source does not open, or stops while on air. The channel waits for the module.
+2. The module returns a URL. The panel saves it in the source, in place of the old one, and the server opens it. If it fails within 10 seconds, the channel goes to the next source. If it plays longer and fails later, the module is asked again.
+3. No URL, an error, a timeout or a module that is off: the channel goes to the next source.
+
+- `timeout_ms`: default 10 000, maximum 60 000. `fail_closed` has no effect. Other calls of the module arrive while it works on this one, and many sources can fail together: answer calls in parallel.
+- `url` is the saved URL that failed. `error` is a text without credentials. `reason` is a code: `no_data`, `frozen`, `ended`, `refused`, `timeout`, `not_found`, `forbidden`, `http_error`, `dns`, `not_ts` or `unavailable`. `attempt` counts the calls since the source last played for 10 seconds.
+- `{"url": null}` is a normal answer, not an error of the module. A URL that the panel refuses in the channel form is an error.
+- While the channel plays from a later source, the module is asked for the better one at most every 5 minutes. With warm backup, the backup goes on air at once and the module is asked in the background.
+- The source needs a server with bs-node 0.7.0 or later. Channels in direct mode and 24/7 channels do not call the filter.
+
+`PATCH /streams/sources` of the admin API (`api` call) sets `url_module`, `url_module_on` and `url` on up to 1000 sources at once. Source ids change when an admin saves the channel: keep the stream id too.
 
 ## Events
 

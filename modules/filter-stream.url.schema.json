@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bitstream.dev/spec/modules/filter-stream.url.schema.json",
+  "title": "stream.url filter",
+  "description": "Asked when a source fails, only of the module chosen in the source. Return $defs/result.",
+  "type": "object",
+  "required": [
+    "stream_id",
+    "source_id",
+    "name",
+    "kind",
+    "position",
+    "node_id",
+    "url",
+    "error",
+    "reason",
+    "attempt"
+  ],
+  "properties": {
+    "stream_id": {
+      "type": "integer"
+    },
+    "source_id": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "live",
+        "radio"
+      ]
+    },
+    "position": {
+      "type": "integer",
+      "description": "0 is the primary source."
+    },
+    "node_id": {
+      "type": "integer"
+    },
+    "url": {
+      "type": "string",
+      "description": "The saved URL that failed."
+    },
+    "error": {
+      "type": "string",
+      "description": "Without credentials."
+    },
+    "reason": {
+      "enum": [
+        "no_data",
+        "frozen",
+        "slow",
+        "ended",
+        "refused",
+        "timeout",
+        "not_found",
+        "forbidden",
+        "http_error",
+        "dns",
+        "not_ts",
+        "unavailable"
+      ]
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Calls since the source last played for 10 seconds."
+    }
+  },
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2048,
+          "description": "null: no URL, the channel goes to the next source."
+        }
+      }
+    }
+  }
+}
