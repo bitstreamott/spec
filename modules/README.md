@@ -137,7 +137,7 @@ From Bitstream 0.7.0, permission `streams:write`. An older panel refuses to inst
 
 - `timeout_ms`: default 10 000, maximum 60 000. `fail_closed` has no effect. Other calls of the module arrive while it works on this one, and many sources can fail together: answer calls in parallel.
 - `url` is the saved URL that failed. `error` is a text without credentials. `reason` is a code: `no_data`, `frozen`, `ended`, `refused`, `timeout`, `not_found`, `forbidden`, `http_error`, `dns`, `not_ts` or `unavailable`. `attempt` counts the calls since the source last played for 10 seconds.
-- `{"url": null}` is a normal answer, not an error of the module. A URL that the panel refuses in the channel form is an error.
+- `{"url": null}` is a normal answer, not an error of the module. A URL that the panel refuses in the channel form is an error. Errors and timeouts of this filter show in the health of the module, but they do not count for the automatic shutdown: the hook runs when a provider is failing.
 - While the channel plays from a later source, the module is asked for the better one at most every 5 minutes. With warm backup, the backup goes on air at once and the module is asked in the background.
 - The source needs a server with bs-node 0.7.0 or later. Channels in direct mode and 24/7 channels do not call the filter.
 
