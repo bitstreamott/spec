@@ -31020,6 +31020,8 @@ components:
           - playlist
           - player_api
           - play.authorize
+          - stream.source
+          - stream.url
         fail_closed:
           type: boolean
           description: When the module fails, refuse instead of skipping it.
