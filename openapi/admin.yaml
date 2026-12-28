@@ -6736,6 +6736,141 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /nodes/{id}/ffmpeg/{version}:
+    delete:
+      operationId: removeNodeFFmpeg
+      tags:
+      - Nodes
+      summary: Remove an ffmpeg version from a server
+      description: |-
+        A version of `inventory.ffmpeg_install.versions`. Running channels are not touched. Follow `inventory.ffmpeg_install.job`. `409 ffmpeg_in_use` (chosen for the server or one of its channels), `409 ffmpeg_last`, and the errors of the install.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '202':
+          description: Requested.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /nodes/{id}/programs:
+    get:
+      operationId: getNodePrograms
+      tags:
+      - Nodes
+      summary: FFmpeg and Python versions of a server
+      description: |-
+        What is installed, what can be installed and what uses each one. It is what the server reported last.
+
+        Roles: `admin`. API key scopes: `nodes:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:read
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Programs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodePrograms'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /nodes/{id}/python:
+    post:
+      operationId: installNodePython
+      tags:
+      - Nodes
+      summary: Install a Python version on a server
+      description: |-
+        The server downloads the pinned build, checks it and keeps it in its own folder. The Python of the machine is not changed. A server that is off installs it when it comes back. Follow `GET /nodes/{id}/programs`. `409 node_too_old` or `409 node_is_proxy`.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: string
+                  examples:
+                  - '3.12'
+              required:
+              - version
+      responses:
+        '202':
+          description: Requested.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /nodes/{id}/python/{version}:
+    delete:
+      operationId: removeNodePython
+      tags:
+      - Nodes
+      summary: Remove a Python version from a server
+      description: |-
+        `409 python_in_use` when a plugin on this server needs it. The Python of the machine itself is never removed.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '202':
+          description: Requested.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /nodes/{id}/domains:
     get:
       operationId: getNodeDomains
@@ -12804,6 +12939,12 @@ paths:
                 enable:
                   type: boolean
                   default: false
+                node_ids:
+                  type: array
+                  description: Servers for the part that runs on servers (`has_servers`). Left out in an update, they stay as they are.
+                  items:
+                    type: integer
+                    format: int64
               required:
               - version
       responses:
@@ -13163,6 +13304,59 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /modules/{module_id}/nodes:
+    put:
+      operationId: setModuleNodes
+      tags:
+      - Modules
+      summary: Choose the servers of a plugin
+      description: |-
+        For a plugin with a part that runs on servers (`has_servers`). Each server on the list gets the plugin from the panel, with its settings. A server that leaves the list loses the files and the data of the plugin there. `409 no_servers_part` for other plugins. Needs a signed in user: API keys get `403 api_key_not_allowed`.
+
+        Roles: `admin`. API key scopes: `modules:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - modules:write
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: module_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                node_ids:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+              required:
+              - node_ids
+      responses:
+        '200':
+          description: The plugin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Module'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /modules/{module_id}/settings:
     parameters:
     - $ref: '#/components/parameters/ModuleId'
@@ -24786,9 +24980,12 @@ components:
                 type: string
               examples:
               - ['4.4', '6.1', '7.1']
+            can_remove:
+              type: boolean
+              description: The installer of this server can remove versions too.
             job:
               type: object
-              description: The last install.
+              description: The last install or removal.
               properties:
                 version:
                   type: string
@@ -31097,6 +31294,12 @@ components:
           type: boolean
         has_ui:
           type: boolean
+        has_servers:
+          type: boolean
+          description: A part of it runs on the servers an admin chooses.
+        requires_python:
+          type: string
+          description: Python version it needs (`3.12`). Empty when it needs none.
         settings_schema:
           type: object
           additionalProperties: true
@@ -31129,6 +31332,8 @@ components:
             - version
       required:
       - python_packages
+      - has_servers
+      - requires_python
       - id
       - name
       - version
@@ -31171,6 +31376,11 @@ components:
           python_packages_installed:
             type: boolean
             description: The libraries of `python_packages` are installed on this panel machine. False when it declares none, or when installing them failed (`last_error` says why). Turning the plugin on tries again.
+          nodes:
+            type: array
+            description: Servers it was put on. Always empty without `has_servers`.
+            items:
+              $ref: '#/components/schemas/ModuleNode'
           settings:
             type: object
             additionalProperties: true
@@ -31185,9 +31395,83 @@ components:
         - state
         - disabled_reason
         - last_error
+        - nodes
         - settings
         - installed_at
         - updated_at
+    ModuleNode:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        state:
+          type: string
+          enum: [ready, installing, 'off', error, offline, node_too_old]
+          description: '`off`: installed, and the plugin is turned off. `node_too_old`: update bs-node on that server.'
+        error:
+          type: string
+      required:
+      - id
+      - name
+      - state
+      - error
+    NodePrograms:
+      type: object
+      properties:
+        supported:
+          type: boolean
+          description: The bs-node of this server can have Python versions and plugins.
+        ffmpeg:
+          type: array
+          items:
+            type: object
+            properties:
+              version:
+                type: string
+              full:
+                type: string
+              default:
+                type: boolean
+                description: Chosen for the whole server.
+              channels:
+                type: integer
+                description: Channels of this server that chose it.
+            required: [version, full, default, channels]
+        python:
+          type: array
+          description: Every version that can be installed.
+          items:
+            type: object
+            properties:
+              version:
+                type: string
+                examples:
+                - '3.12'
+              full:
+                type: string
+                examples:
+                - 3.12.16
+              system:
+                type: boolean
+                description: It is the Python of the machine. It cannot be removed from here.
+              state:
+                type: string
+                enum: [missing, installing, ready, error]
+              error:
+                type: string
+              chosen:
+                type: boolean
+                description: An admin installed it. False when it is there only for a plugin.
+              plugins:
+                type: array
+                description: Plugins of this server that need it.
+                items:
+                  type: string
+            required: [version, state, chosen, plugins]
+      required: [supported, ffmpeg, python]
     ModuleReview:
       allOf:
       - $ref: '#/components/schemas/ModuleManifestInfo'
