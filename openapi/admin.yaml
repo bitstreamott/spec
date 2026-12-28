@@ -16110,6 +16110,387 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /tools/vod-accounts:
+    get:
+      operationId: listVodPools
+      tags:
+      - Tools
+      summary: List the VOD sources with several logins
+      description: |-
+        The provider addresses with their logins in order, the connections of each one at the last check and the last 20 changes. Passwords are never returned.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VodPool'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createVodPool
+      tags:
+      - Tools
+      summary: Start using several logins for a VOD source
+      description: |-
+        `dns` is `http(s)://host[:port]`. From then on every movie and episode of that address opens with a login of the list. The stored titles do not change. Leave `password` out to use the one of the titles that already have this username. Defaults: 50 connections free, a check every minute.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dns:
+                  type: string
+                username:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                password:
+                  type: string
+                  maxLength: 255
+                reserve_mode:
+                  type: string
+                  enum: [count, percent]
+                reserve_value:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000
+                  description: Connections (or percent of the limit, up to 100) to keep free on a login before viewers move to the next one.
+                check_minutes:
+                  type: integer
+                  minimum: 1
+                  maximum: 60
+              required: [dns, username]
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VodPool'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /tools/vod-accounts/sources:
+    get:
+      operationId: listVodSources
+      tags:
+      - Tools
+      summary: Provider addresses found in the catalog
+      description: |-
+        The addresses of the movies and episodes, with how many titles use each username. Most used first.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VodSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /tools/vod-accounts/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    patch:
+      operationId: updateVodPool
+      tags:
+      - Tools
+      summary: Change the rule, the order or pause a VOD source
+      description: |-
+        Send only what changes. `order` lists every account id once; the first one gets the next viewers when it has room. `enabled: false` opens the titles with the login stored in them.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                reserve_mode:
+                  type: string
+                  enum: [count, percent]
+                reserve_value:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000
+                  description: Connections (or percent of the limit, up to 100) to keep free on a login before viewers move to the next one.
+                check_minutes:
+                  type: integer
+                  minimum: 1
+                  maximum: 60
+                order:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VodPool'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteVodPool
+      tags:
+      - Tools
+      summary: Stop using several logins for a VOD source
+      description: |-
+        The titles open with the login stored in them again.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      responses:
+        '204':
+          description: Done
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tools/vod-accounts/{id}/check:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    post:
+      operationId: checkVodPool
+      tags:
+      - Tools
+      summary: Check the connections of every login now
+      description: |-
+        Asks the provider and answers the new state.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VodPool'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tools/vod-accounts/{id}/accounts:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    post:
+      operationId: addVodAccount
+      tags:
+      - Tools
+      summary: Add a login to a VOD source
+      description: |-
+        The panel tests the login and opens one movie of the catalog with it first. `400` codes: `vod_unreachable`, `vod_login_refused`, `vod_disabled`, `vod_expired`, `vod_title_refused`. `force: true` skips the movie test.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                password:
+                  type: string
+                  maxLength: 255
+                force:
+                  type: boolean
+              required: [username, password]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VodPool'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /tools/vod-accounts/{id}/accounts/{account}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    - name: account
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    patch:
+      operationId: updateVodAccount
+      tags:
+      - Tools
+      summary: Pause a login or change its password
+      description: |-
+        A new password is tested before it is saved. Same `400` codes as adding one.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                password:
+                  type: string
+                  maxLength: 255
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VodPool'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteVodAccount
+      tags:
+      - Tools
+      summary: Remove a login
+      description: |-
+        Who is watching with it is not cut.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VodPool'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /tools/quick/expired-lines:
     post:
       operationId: quickExpiredLines
@@ -16661,6 +17042,106 @@ components:
           schema:
             $ref: '#/components/schemas/Job'
   schemas:
+    VodSource:
+      type: object
+      required: [dns, titles, logins]
+      properties:
+        dns:
+          type: string
+        titles:
+          type: integer
+        logins:
+          type: array
+          items:
+            type: object
+            required: [username, titles]
+            properties:
+              username:
+                type: string
+              titles:
+                type: integer
+    VodAccount:
+      type: object
+      required: [id, username, enabled, error, active_cons, max_connections, opened, exp_date, checked_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        enabled:
+          type: boolean
+        error:
+          type: string
+          description: Empty when the login works. `unreachable` is skipped only after 3 failed checks in a row.
+          enum: ['', unreachable, login_refused, disabled, expired]
+        active_cons:
+          type: integer
+          description: Connections in use at the last good check.
+        max_connections:
+          type: integer
+          description: Limit of the login. 0 is no limit.
+        opened:
+          type: integer
+          description: Titles the panel sent to this login since the last check.
+        exp_date:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    VodPool:
+      type: object
+      required: [id, dns, enabled, reserve_mode, reserve_value, check_minutes, checked_at, current_id, accounts, switches]
+      properties:
+        id:
+          type: integer
+          format: int64
+        dns:
+          type: string
+        enabled:
+          type: boolean
+        reserve_mode:
+          type: string
+          enum: [count, percent]
+        reserve_value:
+          type: integer
+        check_minutes:
+          type: integer
+        checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        current_id:
+          type: integer
+          format: int64
+          description: Login that gets the next viewers. 0 before the first choice.
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/VodAccount'
+        switches:
+          type: array
+          items:
+            type: object
+            required: [at, from, to, reason]
+            properties:
+              at:
+                type: string
+                format: date-time
+              from:
+                type: string
+              to:
+                type: string
+              reason:
+                type: string
+                description: "`full`: the login reached the reserve. `back`: an earlier login has room again. `problem`: the login stopped working."
+                enum: [full, back, problem]
     LogLineRef:
       type: object
       properties:
@@ -21547,6 +22028,10 @@ components:
                 - node_near_clients
                 - node_near_bandwidth
                 - domain_failing
+                - vod_account_unreachable
+                - vod_account_login_refused
+                - vod_account_disabled
+                - vod_account_expired
                 examples:
                 - node_offline
               params:
@@ -21554,7 +22039,7 @@ components:
                 description: |-
                   Values for the translated text (name, count, nodes, lines). `domain_failing` carries name (the node),
                   domain and reason (`viewers`: many viewers could not reach the server through it; `check`: the
-                  periodic DNS and HTTPS check failed). The domain is left out for 30 minutes. `node_near_clients` and `node_near_bandwidth`
+                  periodic DNS and HTTPS check failed). The domain is left out for 30 minutes. `vod_account_*` carry name (the username) and dns. `node_near_clients` and `node_near_bandwidth`
                   carry name, the current value, max and pct: they fire at 80 % of the node's `max_clients` or of the upload
                   its capacity test measured (critical from 100 %). They only warn: nothing is refused.
                 additionalProperties:
