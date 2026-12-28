@@ -22820,6 +22820,10 @@ components:
           items:
             type: integer
             format: int64
+        proxied:
+          type: boolean
+          default: true
+          description: Create the Cloudflare records with the orange cloud, which hides the IP of the server. Ignored for domains outside the Cloudflare of the panel.
       required:
       - name
     SSHCheckRequest:
