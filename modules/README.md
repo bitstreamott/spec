@@ -87,7 +87,8 @@ The backend asks the servers with `server.call`:
 - `timeout_ms` goes from 1000 to 300000. The default is 25000.
 - `data` is any JSON up to 1 MiB. The answer of a server can have up to 4 MiB.
 - One plugin runs up to 32 calls at the same time on a server. More than that come back as `busy`.
-- `server.list` answers `{"servers":[{"id","name","state","error"}]}`.
+- `server.list` answers `{"servers":[{"id","name","state","error"}]}`: the servers the plugin is on.
+- `server.set_nodes` with `{"node_ids":[1,3]}` replaces the servers the plugin is on, and answers like `server.list`. It needs the permission `servers:choose`, shown at install. `node_ids` is required: `[]` takes the plugin off every server. A proxy or an unknown server is an error and nothing changes. It only acts on the plugin itself. To know the ids of all servers, use `GET /nodes` with the scope `nodes:read`.
 - Outside the plugin, `POST /modules/{id}/call` of the admin API does the same, up to 25 seconds, with the scope `modules:call`.
 
 The program on the server gets:

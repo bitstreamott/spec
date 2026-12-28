@@ -16,7 +16,7 @@
     "permissions": {
       "type": "array",
       "uniqueItems": true,
-      "description": "Admin API scopes (x-scopes of admin.yaml) plus client_routes.",
+      "description": "Admin API scopes (x-scopes of admin.yaml) plus client_routes, catalog:sync and servers:choose. Never a modules: scope.",
       "items": { "type": "string", "pattern": "^([a-z]+:[a-z]+|client_routes)$" }
     },
     "backend": {

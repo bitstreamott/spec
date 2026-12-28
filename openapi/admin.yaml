@@ -10942,6 +10942,11 @@ paths:
                         account:
                           type: string
                           description: Id of the account that sees the zone. Empty for the main account.
+                        name_servers:
+                          type: array
+                          description: Name servers to set at the registrar while the status is not `active`.
+                          items:
+                            type: string
                 required:
                 - data
         '401':
@@ -20108,6 +20113,18 @@ components:
           description: More panel hosts proxied by Cloudflare accounts the panel does not manage. Changed with `/domains/extra`, never with `PUT /domains`.
           items:
             $ref: '#/components/schemas/DomainsExtraHost'
+        kept_panel:
+          type: array
+          maxItems: 5
+          description: Earlier addresses of the panel. They keep their DNS and keep working. `PUT /domains` adds the old address by itself when it was in use. Leave the field out to keep the list, send it to remove one.
+          items:
+            type: string
+        kept_client:
+          type: array
+          maxItems: 5
+          description: Earlier addresses of the apps, like `kept_panel`.
+          items:
+            type: string
       required:
       - admin_panel
       - admin_api
@@ -20176,6 +20193,10 @@ components:
           type: array
           items:
             type: string
+        node_id:
+          type: integer
+          format: int64
+          description: The server, on the streaming codes.
       required:
       - code
       - hosts
@@ -20219,11 +20240,23 @@ components:
           description: http.spa_origins of the control config (read only).
           items:
             type: string
+        also_panel:
+          type: array
+          description: More addresses that open the panel. The same name in the other panel domains, then the earlier addresses.
+          items:
+            type: string
+        also_client:
+          type: array
+          description: More addresses that serve the apps.
+          items:
+            type: string
       required:
       - plan
       - nodes
       - warnings
       - spa_origins
+      - also_panel
+      - also_client
     DomainCheck:
       type: object
       properties:
