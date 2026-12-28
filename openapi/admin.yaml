@@ -6445,6 +6445,169 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /nodes/ssh/check:
+    post:
+      operationId: checkSSHServer
+      tags:
+      - Nodes
+      summary: Check a server before the install
+      description: |-
+        Logs in with the confirmed host key and reads what the installer needs: system, CPU type, disk, viewer ports, whether another Bitstream runs there and whether the server reaches the panel. It also looks at the DNS records of `domains`. Nothing changes on the server or in DNS, and the login is not stored. API keys get `403 api_key_not_allowed`. Errors: `400 ssh_auth_failed`, `400 host_key_mismatch`, `400 ssh_unreachable`, `400 not_root`, `400 ssh_key_invalid`.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SSHCheckRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SSHCheckResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /node-setups:
+    get:
+      operationId: listNodeSetups
+      tags:
+      - Nodes
+      summary: Servers being added
+      description: |-
+        Servers added from the panel (`POST /nodes/ssh/install` with `server`) that do not take viewers yet, newest first.
+
+        Roles: `admin`. API key scopes: `nodes:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NodeSetup'
+                required:
+                - data
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /node-setups/{id}:
+    get:
+      operationId: getNodeSetup
+      tags:
+      - Nodes
+      summary: One server being added
+      description: |-
+        Poll every two seconds. `id` is the `join_token_id` of the install. It stays readable after the last step.
+
+        Roles: `admin`. API key scopes: `nodes:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:read
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeSetup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: closeNodeSetup
+      tags:
+      - Nodes
+      summary: Close a setup
+      description: |-
+        The panel stops working on this server. Nothing is removed: a server that joined stays in maintenance and its records stay. Error: `409 install_running`.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /node-setups/{id}/retry:
+    post:
+      operationId: retryNodeSetup
+      tags:
+      - Nodes
+      summary: Try the current step again
+      description: |-
+        Repeats only the step that stopped. Failed certificates are ordered again. The install step needs the login again: `409 setup_needs_login`, start a new install.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeSetup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /nodes/ssh/install:
     post:
       operationId: startSSHInstall
@@ -6455,6 +6618,8 @@ paths:
         Connects to the server over SSH, checks that its host key matches `host_key`, uploads the installer that ships with this control version (checked by SHA-256 on the server) and runs install.sh with the join token and its role. Runs in the background: poll `GET /nodes/ssh/install/{id}`.
 
         The SSH password, private key, passphrase and sudo password are used once in memory. They are never stored or logged. Users other than root run the installer with sudo (`sudo_password`, else the SSH password, else passwordless sudo). One install per host at a time.
+
+        With `server` instead of `join_token` the panel also does the rest: it makes the join key, creates the DNS records and certificates of `server.domains`, tests the server and only then sends viewers to it. Follow it with `GET /node-setups/{join_token_id}`.
 
         Needs a signed in user and a fresh check of their password (and TOTP or recovery code when two-step sign-in is on): API keys get `403 api_key_not_allowed`. Errors: `400 invalid_password`, `400 totp_invalid`, `409 join_token_invalid`, `409 install_running`, `409 install_bundle_missing`, `429 rate_limited`.
 
@@ -22611,7 +22776,9 @@ components:
         join_token:
           type: string
           format: password
-          description: The join token from `POST /node-join-tokens`. Its role (node or proxy) is used.
+          description: The join token from `POST /node-join-tokens`. Its role (node or proxy) is used. Give this or server.
+        server:
+          $ref: '#/components/schemas/NewServer'
         domain:
           type: string
           description: Public domain of the new server (`--domain`).
@@ -22626,8 +22793,246 @@ components:
       - host
       - user
       - host_key
-      - join_token
       - password
+    NewServer:
+      type: object
+      description: A server the panel adds from start to finish.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        domains:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+          description: Public names of the server, the main one first. No wildcards.
+        role:
+          type: string
+          enum:
+          - node
+          - proxy
+          default: node
+        proxy_backends:
+          type: array
+          description: Required with role proxy. The nodes the new proxy fronts.
+          items:
+            type: integer
+            format: int64
+      required:
+      - name
+    SSHCheckRequest:
+      type: object
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+          format: int32
+          default: 22
+        user:
+          type: string
+        ssh_password:
+          type: string
+          format: password
+          description: SSH password. Give this or private_key. Used once, never stored.
+        private_key:
+          type: string
+          format: password
+          maxLength: 16384
+        passphrase:
+          type: string
+          format: password
+        sudo_password:
+          type: string
+          format: password
+        host_key:
+          type: string
+          description: The fingerprint from `POST /nodes/ssh/host-key` that the admin confirmed.
+        domains:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+        role:
+          type: string
+          enum:
+          - node
+          - proxy
+          default: node
+      required:
+      - host
+      - user
+      - host_key
+    SSHCheckResult:
+      type: object
+      properties:
+        ready:
+          type: boolean
+          description: No check failed.
+        os:
+          type: string
+        cores:
+          type: integer
+        mem_bytes:
+          type: integer
+          format: int64
+        disk_free_bytes:
+          type: integer
+          format: int64
+        checks:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                enum:
+                - installer
+                - login
+                - os
+                - arch
+                - disk
+                - machine
+                - ports
+                - panel
+                - dns
+              status:
+                type: string
+                enum:
+                - ok
+                - warn
+                - fail
+              detail:
+                type: string
+            required:
+            - id
+            - status
+            - detail
+        domains:
+          type: array
+          items:
+            type: object
+            properties:
+              domain:
+                type: string
+              state:
+                type: string
+                description: free has no record yet, ok points to this server already, manual is outside the Cloudflare domains of the panel, conflict points somewhere else.
+                enum:
+                - free
+                - ok
+                - manual
+                - conflict
+                - error
+              detail:
+                type: string
+            required:
+            - domain
+            - state
+            - detail
+      required:
+      - ready
+      - os
+      - cores
+      - mem_bytes
+      - disk_free_bytes
+      - checks
+      - domains
+    NodeSetup:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        job_id:
+          type: string
+          description: The install, for `GET /nodes/ssh/install/{id}`. Its log is kept for 2 hours.
+        name:
+          type: string
+        host:
+          type: string
+        role:
+          type: string
+          enum:
+          - node
+          - proxy
+        node_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        step:
+          type: string
+          enum:
+          - install
+          - join
+          - dns
+          - certs
+          - check
+          - done
+        failed:
+          type: string
+          description: 'Empty while it moves. Else why the step stopped: a code of the SSH install, join_timeout, dns_conflict, dns_failed, certificate_failed or check_failed.'
+        error:
+          type: string
+          description: Detail in English.
+        ips:
+          type: array
+          description: Where the names must point.
+          items:
+            type: string
+        domains:
+          type: array
+          items:
+            type: object
+            properties:
+              domain:
+                type: string
+              dns:
+                type: string
+                description: manual waits for a record made by hand.
+                enum:
+                - waiting
+                - ok
+                - manual
+                - conflict
+                - error
+              dns_detail:
+                type: string
+              certificate:
+                type: string
+                enum:
+                - waiting
+                - issuing
+                - valid
+                - failed
+                - manual
+              certificate_error:
+                type: string
+            required:
+            - domain
+            - dns
+            - dns_detail
+            - certificate
+            - certificate_error
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - job_id
+      - name
+      - host
+      - role
+      - node_id
+      - step
+      - failed
+      - error
+      - ips
+      - domains
+      - created_at
     SSHInstallJob:
       type: object
       properties:
