@@ -35,7 +35,8 @@
     },
     "servers": {
       "type": "object",
-      "required": ["exec", "filters"],
+      "required": ["exec"],
+      "anyOf": [{ "required": ["filters"] }, { "required": ["calls"] }],
       "additionalProperties": false,
       "description": "A part that runs on the servers (LBs) an admin chooses.",
       "properties": {
@@ -52,6 +53,13 @@
           "maxItems": 1,
           "items": { "enum": ["stream.url"] },
           "description": "Filters of hooks.filters that run on the server and not on the panel."
+        },
+        "calls": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9_]{1,32}$" },
+          "description": "What server.call and the admin API may run on the server."
         }
       }
     },

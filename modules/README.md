@@ -61,17 +61,41 @@ From Bitstream 0.7.0. A channel runs on a server, and some work must be done the
 ```json
 "servers": {
   "exec": { "linux/amd64": "server/main.py", "linux/arm64": "server/main.py" },
-  "filters": ["stream.url"]
+  "filters": ["stream.url"],
+  "calls": ["check"]
 }
 ```
 
-- Only `stream.url` can run on servers for now. It must also be in `hooks.filters`, with its `timeout_ms`.
+- It needs `filters`, `calls` or both. Only `stream.url` can run on servers for now. It must also be in `hooks.filters`, with its `timeout_ms`.
 - The admin chooses the servers in the install screen and can change them later. A server outside the list never runs the plugin, and the panel does not run it in its place: the channel goes to its next source.
 - Each server gets the signed package from the panel and checks it. It installs the Python and the libraries of `requires`, one set per server.
-- The program speaks the protocol of the backend: `init`, with `settings` and `node_id`, and `filter`. It can send `log`. Every other call answers `-32601`: `api`, `kv.*`, `secret.*` and `catalog.*` exist only in the backend.
+- The program speaks the protocol of the backend: `init`, with `settings` and `node_id`, `filter` and `call`. It can send `log`. Every other call answers `-32601`: `api`, `kv.*`, `secret.*` and `catalog.*` exist only in the backend.
 - `settings` go to the chosen servers, passwords included. `BS_DATA_DIR` is a folder on that server. It goes away when the server leaves the list.
-- The backend and the program for servers are two processes on different machines. They do not talk to each other. Use the settings for what both need.
+- The program can read its own package, its Python, the system folders and `/opt/bitstream/ffmpeg`. It can write only in `BS_DATA_DIR` and in the temporary folder. The same goes for what it starts. This needs Linux 5.13 or newer. On an older kernel `calls` are refused.
 - A plugin can have only this part, without `backend`, when it has no other filter, event or job.
+
+### Calls
+
+The backend asks the servers with `server.call`:
+
+```json
+{"jsonrpc":"2.0","id":5,"method":"server.call","params":{"node_id":3,"call":"check","data":{"args":["news","1080"]},"timeout_ms":25000}}
+{"jsonrpc":"2.0","id":5,"result":{"results":[{"node_id":3,"name":"LB 3","ok":true,"data":{"code":0},"error":"","ms":812}]}}
+```
+
+- Without `node_id` it runs on every server of the plugin at the same time.
+- `timeout_ms` goes from 1000 to 300000. The default is 25000.
+- `data` is any JSON up to 1 MiB. The answer of a server can have up to 4 MiB.
+- One plugin runs up to 32 calls at the same time on a server. More than that come back as `busy`.
+- `server.list` answers `{"servers":[{"id","name","state","error"}]}`.
+- Outside the plugin, `POST /modules/{id}/call` of the admin API does the same, up to 25 seconds, with the scope `modules:call`.
+
+The program on the server gets:
+
+```json
+{"jsonrpc":"2.0","id":9,"method":"call","params":{"call":"check","data":{"args":["news","1080"]},"timeout_ms":25000}}
+{"jsonrpc":"2.0","id":9,"result":{"data":{"code":0}}}
+```
 
 ## Control to module
 

@@ -13304,6 +13304,58 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /modules/{module_id}/call:
+    post:
+      operationId: callModule
+      tags:
+      - Modules
+      summary: Run a call of a plugin on its servers
+      description: |-
+        Runs one of `server_calls` on the servers of the plugin and waits for the answers. Without `node_id` it runs on every server of the plugin at the same time. The error of one server comes in its result, and the status is still `200`.
+
+        `409 module_off`, `409 not_on_server` or `409 no_servers_part`. The audit log keeps the name of the call, never `data`.
+
+        Roles: `admin`. API key scopes: `modules:call`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - modules:call
+      parameters:
+      - name: module_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleCall'
+      responses:
+        '200':
+          description: One result per server.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ModuleCallResult'
+                required:
+                - results
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /modules/{module_id}/nodes:
     put:
       operationId: setModuleNodes
@@ -16112,6 +16164,7 @@ components:
         system:read: Read license and system information.
         modules:read: List modules, their health and logs, and call module routes.
         modules:write: Install, enable, disable, configure and uninstall modules.
+        modules:call: Run the scripts of plugins on their servers. Sensitive.
         roles:read: Read staff roles.
         roles:write: Create, change and delete staff roles and assign them. Sensitive.
         roles:delegate: Give sensitive permissions to roles and staff. Sensitive.
@@ -31297,6 +31350,11 @@ components:
         has_servers:
           type: boolean
           description: A part of it runs on the servers an admin chooses.
+        server_calls:
+          type: array
+          description: What `POST /modules/{module_id}/call` can run on its servers.
+          items:
+            type: string
         requires_python:
           type: string
           description: Python version it needs (`3.12`). Empty when it needs none.
@@ -31333,6 +31391,7 @@ components:
       required:
       - python_packages
       - has_servers
+      - server_calls
       - requires_python
       - id
       - name
@@ -31418,6 +31477,46 @@ components:
       - name
       - state
       - error
+    ModuleCall:
+      type: object
+      properties:
+        node_id:
+          type: integer
+          format: int64
+          description: One server. Left out, every server of the plugin.
+        call:
+          type: string
+          description: One of `server_calls`.
+        data:
+          description: Any JSON up to 1 MiB, given to the plugin as it is. The Python example reads `args`, the parameters in order.
+          examples:
+          - args: ['news', '1080']
+        timeout_ms:
+          type: integer
+          minimum: 1000
+          maximum: 25000
+          default: 25000
+      required:
+      - call
+    ModuleCallResult:
+      type: object
+      properties:
+        node_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        ok:
+          type: boolean
+        data:
+          description: The answer of the plugin, up to 4 MiB. `null` when `ok` is false.
+        error:
+          type: string
+        ms:
+          type: integer
+          format: int64
+          description: How long it took.
+      required: [node_id, name, ok, data, error, ms]
     NodePrograms:
       type: object
       properties:
