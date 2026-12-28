@@ -4336,11 +4336,11 @@ paths:
                 stream_id:
                   type: integer
                   format: int64
-                  description: Existing channel the source belongs to.
+                  description: Existing channel the source belongs to. Without `node_id` the test runs on its server, with its ffmpeg version.
                 node_id:
                   type: integer
                   format: int64
-                  description: Defaults to the first online node.
+                  description: Defaults to the server of the channel, or the first online one when there is no channel.
                 network:
                   $ref: '#/components/schemas/SourceNetwork'
       responses:
@@ -26674,13 +26674,21 @@ components:
           type: string
           examples:
           - ''
+        node_id:
+          type: integer
+          format: int64
+          description: Server that ran the test. Absent when no server ran it.
+        node_name:
+          type: string
+          description: Name of that server.
         error_code:
           type: string
-          description: Why the probe failed, for a translated message. `error` keeps the technical detail. encrypted_source means the
+          description: Why the probe failed, for a translated message. node_offline means the servers of the channel are off; the source is never tested on another one. `error` keeps the technical detail. encrypted_source means the
             DASH manifest has ContentProtection (DRM); encrypted sources are never decrypted and are not supported.
           enum:
           - no_source
           - no_node_online
+          - node_offline
           - probe_failed
           - encrypted_source
           examples:
