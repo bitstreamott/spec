@@ -2319,6 +2319,40 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /lines/{id}/usage:
+    get:
+      operationId: getLineUsage
+      tags:
+      - Lines
+      summary: Traffic, time and renewal estimate of a line
+      description: |-
+        What the line transferred since the panel keeps usage and in the last 30 days, split in channels and movies plus series, with sessions still open included. Titles that go straight to the source are not counted.
+
+        `engagement.score` goes from 0 to 100: 50 points for the share of days with 5 minutes or more on screen, 25 for the time on those days (3 hours is full) and 25 for how recent the last use is.
+
+        `renewal.chance` is an estimate by fixed rules, from 5 to 95 percent. `factors` has the points that make it.
+
+        Roles: `admin`, `reseller`. API key scopes: `lines:read`.
+      x-roles:
+      - admin
+      - reseller
+      x-required-scopes:
+      - lines:read
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineUsage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /lines/bulk:
     post:
       operationId: bulkLines
@@ -17497,6 +17531,152 @@ components:
           - string
           - 'null'
           format: date-time
+    LineTraffic:
+      type: object
+      required: [bytes, seconds, sessions]
+      properties:
+        bytes:
+          type: integer
+          format: int64
+        seconds:
+          type: integer
+          format: int64
+          description: Time on screen. Two screens at once count twice.
+        sessions:
+          type: integer
+          format: int64
+    LineTrafficSplit:
+      type: object
+      required: [total, live, vod]
+      properties:
+        total:
+          $ref: '#/components/schemas/LineTraffic'
+        live:
+          description: Channels and radios.
+          $ref: '#/components/schemas/LineTraffic'
+        vod:
+          description: Movies and episodes.
+          $ref: '#/components/schemas/LineTraffic'
+    LineUsage:
+      type: object
+      required: [since, all_time, last_30_days, days, top, ips, apps, last_watched_at, engagement, renewal]
+      properties:
+        since:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: First day with usage of this line.
+        all_time:
+          $ref: '#/components/schemas/LineTrafficSplit'
+        last_30_days:
+          $ref: '#/components/schemas/LineTrafficSplit'
+        days:
+          type: array
+          description: The last 30 days in the timezone of the panel, oldest first.
+          items:
+            type: object
+            required: [day, online_seconds, live_bytes, vod_bytes]
+            properties:
+              day:
+                type: string
+                format: date
+              online_seconds:
+                type: integer
+                format: int64
+                description: Time with at least one screen open.
+              live_bytes:
+                type: integer
+                format: int64
+              vod_bytes:
+                type: integer
+                format: int64
+        top:
+          type: array
+          description: The 5 contents with the most time in the last 30 days.
+          items:
+            type: object
+            required: [kind, id, name, seconds, bytes]
+            properties:
+              kind:
+                type: string
+                enum: [live, radio, movie, series]
+              id:
+                type: integer
+                format: int64
+              name:
+                type: string
+                description: Empty when it was deleted.
+              seconds:
+                type: integer
+                format: int64
+              bytes:
+                type: integer
+                format: int64
+        ips:
+          type: integer
+          description: Different addresses in the last 30 days.
+        apps:
+          type: integer
+          description: Different player user agents in the last 30 days.
+        last_watched_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        engagement:
+          type: object
+          required: [score, level, active_days, window_days, daily_seconds, online_seconds]
+          properties:
+            score:
+              type: integer
+              minimum: 0
+              maximum: 100
+            level:
+              type: string
+              enum: [low, medium, high]
+            active_days:
+              type: integer
+              description: Days with 5 minutes or more on screen.
+            window_days:
+              type: integer
+              description: Days looked at, 30 at most, less for a new line.
+            daily_seconds:
+              type: integer
+              format: int64
+              description: Average time on the active days.
+            online_seconds:
+              type: integer
+              format: int64
+        renewal:
+          type: object
+          required: [chance, level, reason, renewals, factors]
+          properties:
+            chance:
+              type:
+              - integer
+              - 'null'
+              description: Percent. Null when there is no estimate, see `reason`.
+            level:
+              type: string
+              enum: ['', low, medium, high]
+            reason:
+              type: string
+              enum: ['', no_expiry, little_data]
+            renewals:
+              type: integer
+              description: Renewals made in this panel.
+            factors:
+              type: array
+              items:
+                type: object
+                required: [code, points]
+                properties:
+                  code:
+                    type: string
+                    enum: [base, frequency, recent, absent, growing, steady, falling, renewed, trial]
+                  points:
+                    type: integer
     VodAccountUsers:
       type: object
       required: [data, connections, lines]
