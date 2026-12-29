@@ -16506,6 +16506,138 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /tools/pricing:
+    get:
+      operationId: getPricing
+      tags:
+      - Tools
+      summary: Costs, prices and what changed
+      description: |-
+        What the owner pays, how much of the sold connections is really in use, and the price of each plan. All money is per month, in `inputs.currency`. The panel calculates again every 6 hours.
+
+        Roles: `admin`. API key scopes: `tools:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pricing'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      operationId: updatePricing
+      tags:
+      - Tools
+      summary: Save the costs and calculate
+      description: |-
+        Replaces all the costs. The new prices are not marked as news.
+
+        Roles: `admin`. API key scopes: `tools:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PricingInputs'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pricing'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /tools/pricing/recalculate:
+    post:
+      operationId: recalculatePricing
+      tags:
+      - Tools
+      summary: Measure and calculate now
+      description: |-
+        Does nothing before the costs are saved.
+
+        Roles: `admin`. API key scopes: `tools:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pricing'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /tools/pricing/news:
+    get:
+      operationId: getPricingNews
+      tags:
+      - Tools
+      summary: If a price changed since the last visit
+      description: |-
+        For the dot on the menu.
+
+        Roles: `admin`. API key scopes: `tools:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unread]
+                properties:
+                  unread:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /tools/pricing/seen:
+    post:
+      operationId: seePricing
+      tags:
+      - Tools
+      summary: Mark the changes as read
+      description: |-
+        Only for the user who asks.
+
+        Roles: `admin`. API key scopes: `tools:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      responses:
+        '204':
+          description: Done
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /tools/vod-accounts:
     get:
       operationId: listVodPools
@@ -17677,6 +17809,293 @@ components:
                     enum: [base, frequency, recent, absent, growing, steady, falling, renewed, trial]
                   points:
                     type: integer
+    PricingSupply:
+      type: object
+      required: [mode, price, connections, per_viewer]
+      properties:
+        mode:
+          type: string
+          enum: [unit, pack]
+          description: A price per connection, or a bundle with one price.
+        price:
+          type: number
+        connections:
+          type: integer
+          description: Connections of the bundle.
+        per_viewer:
+          type: boolean
+          description: Channels only. The source counts each viewer instead of each open channel.
+    PricingInputs:
+      type: object
+      required: [currency, live, vod, machines, costs, traffic, delivery, use_live, use_vod, expected_clients, margin_clients, margin_distributors, fee, client_sizes, distributor_sizes]
+      properties:
+        currency:
+          type: string
+          description: ISO 4217 code.
+        live:
+          $ref: '#/components/schemas/PricingSupply'
+        vod:
+          $ref: '#/components/schemas/PricingSupply'
+        machines:
+          type: array
+          items:
+            type: object
+            required: [name, cost, mbps]
+            properties:
+              name:
+                type: string
+              cost:
+                type: number
+              mbps:
+                type: integer
+                description: Port speed.
+        costs:
+          type: array
+          items:
+            type: object
+            required: [name, kind, amount, per]
+            properties:
+              name:
+                type: string
+              kind:
+                type: string
+                enum: [app, extra]
+              amount:
+                type: number
+              per:
+                type: string
+                enum: [month, client]
+        traffic:
+          type: object
+          required: [price_tb, free_tb, scope]
+          properties:
+            price_tb:
+              type: number
+            free_tb:
+              type: number
+            scope:
+              type: string
+              enum: [vod, all]
+              description: What the TB price is charged for.
+        delivery:
+          type: string
+          enum: [auto, stream, source]
+          description: How movies and series are delivered. auto reads it from the titles.
+        use_live:
+          type: number
+          description: Percent of the sold connections on channels at the peak. 0 uses the measured value.
+        use_vod:
+          type: number
+          description: The same for movies and series.
+        expected_clients:
+          type: integer
+          description: Clients to split the costs by. 0 uses the clients of today.
+        margin_clients:
+          type: number
+          description: Profit, percent of the price.
+        margin_distributors:
+          type: number
+        fee:
+          type: number
+          description: Card fees and taxes, percent of the price.
+        client_sizes:
+          type: array
+          items:
+            type: integer
+        distributor_sizes:
+          type: array
+          items:
+            type: integer
+    PricingUse:
+      type: object
+      description: Share of the sold connections in use at the peak, 0 to 1.
+      required: [live, vod]
+      properties:
+        live:
+          type: number
+        vod:
+          type: number
+    PricingGroup:
+      type: object
+      required: [lines, sold, use, measured]
+      properties:
+        lines:
+          type: integer
+        sold:
+          type: integer
+          description: Connections.
+        use:
+          $ref: '#/components/schemas/PricingUse'
+        measured:
+          type: boolean
+          description: False while there is too little history. Then `use` is a typical value.
+    PricingOffer:
+      type: object
+      required: [use, cost, price, full_cost, new_machines, new_vod]
+      properties:
+        use:
+          type: number
+          description: Connections expected at the peak.
+        cost:
+          type: number
+        price:
+          type: number
+        full_cost:
+          type: number
+          description: Cost if every connection is in use at once.
+        new_machines:
+          type: integer
+        new_vod:
+          type: integer
+          description: Connections to buy from the VOD source.
+    PricingResult:
+      type: object
+      required: [basis, clients, assumed, peak_live, peak_vod, monthly, total, mbps, capacity, new_machines, cost_client, price_client, live_connection, vod_connection, vod_stream, vod_source, plans, distributors]
+      properties:
+        basis:
+          type: object
+          required: [single, multi, distributors, live_mbps, vod_mbps, live_tb, vod_tb, streamed, channels_open, channels, days]
+          properties:
+            single:
+              $ref: '#/components/schemas/PricingGroup'
+            multi:
+              $ref: '#/components/schemas/PricingGroup'
+            distributors:
+              $ref: '#/components/schemas/PricingGroup'
+            live_mbps:
+              type: number
+            vod_mbps:
+              type: number
+            live_tb:
+              type: number
+              description: Per month.
+            vod_tb:
+              type: number
+            streamed:
+              type: number
+              description: Share of the VOD that goes through the servers.
+            channels_open:
+              type: integer
+            channels:
+              type: integer
+            days:
+              type: integer
+              description: Days of history behind the numbers.
+        clients:
+          type: integer
+        assumed:
+          type: boolean
+          description: There is no client yet, `clients` is an example.
+        peak_live:
+          type: number
+        peak_vod:
+          type: number
+        monthly:
+          type: array
+          items:
+            type: object
+            required: [code, amount]
+            properties:
+              code:
+                type: string
+                enum: [live, vod, machines, traffic, apps, extras]
+              amount:
+                type: number
+        total:
+          type: number
+        mbps:
+          type: number
+        capacity:
+          type: number
+        new_machines:
+          type: integer
+        cost_client:
+          type: number
+        price_client:
+          type: number
+        live_connection:
+          type: number
+          description: Cost of one connection in use at the peak.
+        vod_connection:
+          type: number
+        vod_stream:
+          type: number
+          description: The same with all VOD through the servers.
+        vod_source:
+          type: number
+          description: The same with all VOD straight from the source.
+        plans:
+          type: array
+          items:
+            type: object
+            required: [connections, cost, price]
+            properties:
+              connections:
+                type: integer
+              cost:
+                type: number
+              price:
+                type: number
+        distributors:
+          type: array
+          items:
+            type: object
+            required: [connections, live, vod, both]
+            properties:
+              connections:
+                type: integer
+              live:
+                $ref: '#/components/schemas/PricingOffer'
+              vod:
+                $ref: '#/components/schemas/PricingOffer'
+              both:
+                $ref: '#/components/schemas/PricingOffer'
+    Pricing:
+      type: object
+      required: [configured, inputs, servers, at, result, changes, changed_at, unread]
+      properties:
+        configured:
+          type: boolean
+        inputs:
+          $ref: '#/components/schemas/PricingInputs'
+        servers:
+          type: array
+          items:
+            type: object
+            required: [name, mbps]
+            properties:
+              name:
+                type: string
+              mbps:
+                type: integer
+          description: Servers of the panel, to fill in the costs.
+        at:
+          type: ['string', 'null']
+          format: date-time
+        result:
+          oneOf:
+          - $ref: '#/components/schemas/PricingResult'
+          - type: 'null'
+        changes:
+          type: array
+          items:
+            type: object
+            required: [plan, connections, from, to]
+            properties:
+              plan:
+                type: string
+                enum: [client, live, vod, both]
+              connections:
+                type: integer
+              from:
+                type: number
+              to:
+                type: number
+        changed_at:
+          type: ['string', 'null']
+          format: date-time
+        unread:
+          type: boolean
     VodAccountUsers:
       type: object
       required: [data, connections, lines]
