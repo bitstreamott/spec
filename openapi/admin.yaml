@@ -17853,7 +17853,7 @@ components:
           type: array
           items:
             type: object
-            required: [name, kind, amount, per]
+            required: [name, kind, amount, per, covers, active]
             properties:
               name:
                 type: string
@@ -17864,7 +17864,13 @@ components:
                 type: number
               per:
                 type: string
-                enum: [month, client]
+                enum: [month, client, pack]
+                description: pack is for apps, `amount` pays for up to `covers` active clients.
+              covers:
+                type: integer
+              active:
+                type: integer
+                description: Clients that use the app today. 0 is all of them.
         traffic:
           type: object
           required: [price_tb, free_tb, scope]
@@ -17950,7 +17956,7 @@ components:
           description: Connections to buy from the VOD source.
     PricingResult:
       type: object
-      required: [basis, clients, assumed, peak_live, peak_vod, monthly, total, mbps, capacity, new_machines, cost_client, price_client, live_connection, vod_connection, vod_stream, vod_source, plans, distributors]
+      required: [basis, clients, assumed, peak_live, peak_vod, monthly, total, mbps, capacity, new_machines, cost_client, price_client, live_connection, vod_connection, vod_stream, vod_source, apps, plans, distributors]
       properties:
         basis:
           type: object
@@ -18024,6 +18030,25 @@ components:
         vod_source:
           type: number
           description: The same with all VOD straight from the source.
+        apps:
+          type: array
+          description: Paid by the end clients only.
+          items:
+            type: object
+            required: [name, amount, clients, covers, per_client]
+            properties:
+              name:
+                type: string
+              amount:
+                type: number
+                description: Per month.
+              clients:
+                type: integer
+              covers:
+                type: integer
+                description: Clients the bundle pays for. 0 when there is no limit.
+              per_client:
+                type: number
         plans:
           type: array
           items:
@@ -18052,7 +18077,7 @@ components:
                 $ref: '#/components/schemas/PricingOffer'
     Pricing:
       type: object
-      required: [configured, inputs, servers, at, result, changes, changed_at, unread]
+      required: [configured, inputs, servers, clients, at, result, changes, changed_at, unread]
       properties:
         configured:
           type: boolean
@@ -18069,6 +18094,9 @@ components:
               mbps:
                 type: integer
           description: Servers of the panel, to fill in the costs.
+        clients:
+          type: integer
+          description: Active clients today, without distributors.
         at:
           type: ['string', 'null']
           format: date-time
