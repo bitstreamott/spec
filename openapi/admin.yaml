@@ -30245,7 +30245,7 @@ components:
         motion:
           type: string
           format: binary
-          description: "PNG of the layer that moves: waves 2560x720, particles 1280x1440, stripes 2560x1440, glow 1280x720. It repeats once along each axis it moves on."
+          description: "PNG of the layer that moves: waves 2560x720, particles 1280x1440, stripes 2560x1440, glow 1440x860. It repeats once along each axis it moves on."
         front:
           type: string
           format: binary
