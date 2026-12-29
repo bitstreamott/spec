@@ -16853,6 +16853,47 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /tools/vod-accounts/{id}/accounts/{account}/users:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    - name: account
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    get:
+      operationId: listVodAccountUsers
+      tags:
+      - Tools
+      summary: Lines that use a login now
+      description: |-
+        The 10 lines with the most open movies and episodes through this login. Titles that go straight to the source and 24/7 channels are not counted, so the number can differ from the one of the provider.
+
+        Roles: `admin`. API key scopes: `tools:write`, `vod:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - tools:write
+      - vod:write
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VodAccountUsers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /tools/quick/expired-lines:
     post:
       operationId: quickExpiredLines
@@ -17456,6 +17497,40 @@ components:
           - string
           - 'null'
           format: date-time
+    VodAccountUsers:
+      type: object
+      required: [data, connections, lines]
+      properties:
+        data:
+          type: array
+          description: Most connections first, 10 at most.
+          items:
+            type: object
+            required: [line_id, username, owner, connections, ips, max_connections]
+            properties:
+              line_id:
+                type: integer
+                format: int64
+              username:
+                type: string
+                description: Empty when the line was deleted while watching.
+              owner:
+                type: string
+                description: Username of the owner of the line.
+              connections:
+                type: integer
+              ips:
+                type: integer
+                description: Different addresses among these connections.
+              max_connections:
+                type: integer
+                description: Limit of the line. 0 is no limit.
+        connections:
+          type: integer
+          description: Connections of every line through this login.
+        lines:
+          type: integer
+          description: Lines that use this login now.
     VodPool:
       type: object
       required: [id, dns, enabled, reserve_mode, reserve_value, check_minutes, checked_at, current_id, accounts, switches]
