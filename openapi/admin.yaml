@@ -3757,7 +3757,7 @@ paths:
       - Streams
       summary: Create sub channels, one per DASH quality
       description: |-
-        For a DASH source with several qualities: each item becomes a channel that copies this one (settings, bouquets,
+        For a DASH or HLS source with several qualities: each item becomes a channel that copies this one (settings, bouquets,
         server tree) with its sources pinned to `variant`. Sub channels are linked by `parent_id`: deleting this channel
         deletes them, and source changes here are copied to them. They play as TS and HLS like any channel.
 
@@ -27834,12 +27834,12 @@ components:
           - true
         qualities:
           type: array
-          description: DASH sources only. Video qualities (representations) of the manifest, in manifest order.
+          description: DASH and HLS sources with several qualities. In the order of the manifest or master playlist.
           items:
             $ref: '#/components/schemas/DashQuality'
         audio_tracks:
           type: array
-          description: DASH sources only. Audio tracks of the manifest, in manifest order.
+          description: DASH and HLS sources. Audio tracks of the manifest or master playlist, in its order.
           items:
             $ref: '#/components/schemas/DashTrack'
         subtitle_tracks:
@@ -30730,7 +30730,7 @@ components:
           - https://cloudflare-dns.com/dns-query
     DashQuality:
       type: object
-      description: One video quality (representation) of a DASH source.
+      description: One video quality of a DASH or HLS source.
       properties:
         id:
           type: string
@@ -30763,7 +30763,7 @@ components:
       - id
     DashTrack:
       type: object
-      description: One audio or subtitle track (representation) of a DASH source.
+      description: One audio or subtitle track of a DASH or HLS source.
       properties:
         id:
           type: string
@@ -30837,28 +30837,28 @@ components:
           default: true
         variant:
           type: string
-          description: DASH sources only. Representation id (quality) to pull, from the probe `qualities`. Empty pulls the best
+          description: DASH and HLS sources. Id of the quality to pull, from the probe `qualities`. Empty pulls the best
             quality.
           examples:
           - ''
           maxLength: 128
         qualities:
           type: array
-          description: DASH sources only. The qualities the last test found, kept to show them and the chosen one. Send what the
+          description: DASH and HLS sources. The qualities the last test found, kept to show them and the chosen one. Send what the
             probe returned; the node only uses `variant`.
           maxItems: 50
           items:
             $ref: '#/components/schemas/DashQuality'
         audio_variant:
           type: string
-          description: DASH sources only. Id of the audio track to play, from the probe `audio_tracks`. Empty, or an id the source
-            no longer has, plays the first audio track. `none` plays the source without sound (ignored on a radio).
+          description: DASH and HLS sources. Id of the audio track to play, from the probe `audio_tracks`. Empty, or an id the source
+            no longer has, plays the first audio track of a DASH source and every audio of an HLS source. `none` plays the source without sound (ignored on a radio).
           examples:
           - ''
           maxLength: 128
         audio_tracks:
           type: array
-          description: DASH sources only. The audio tracks the last test found, kept to show them and the chosen one. Send what the
+          description: DASH and HLS sources. The audio tracks the last test found, kept to show them and the chosen one. Send what the
             probe returned; the node only uses `audio_variant`.
           maxItems: 50
           items:
