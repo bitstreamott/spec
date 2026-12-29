@@ -130,7 +130,9 @@ The program on the server gets:
 | `lock` | `{"name": "run", "ttl_s": 60}` | `{"ok": bool}` |
 | `unlock` | `{"name": "run"}` | `{"ok": bool}` |
 | `panel` | `{}` | `{"timezone": "America/Sao_Paulo", "bitstream_version": "1.0.0", "importing": false}` |
-| `log` (notification, no id) | `{"level": "info", "msg": "text"}` | none |
+| `log` (notification, no id) | `{"level": "info", "msg": "text", "stream_id": 101}` | none |
+
+`log` writes in the module log. With `stream_id` (optional) and the permission `streams:write`, the line goes to the log of that channel instead, with the name of the module before the text. At most 10 such lines per second. A line that cannot go there (no permission, no such channel, over the limit) goes to the module log. On a server, `stream_id` must be a channel of that server, and the other lines go to the log of bs-node.
 
 `api` runs the admin API (`spec/openapi/admin.yaml`, path relative to `/api/v1`) as the module's own API key: the scopes in `permissions`, 600 requests per minute, audited, never allowed to do what needs a signed in person (2FA, passwords, API keys, modules). KV: keys up to 200 characters, values up to 4 MiB, 10 000 keys per module.
 
