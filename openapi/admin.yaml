@@ -27832,6 +27832,17 @@ components:
           description: Source is HTTP MPEG-TS, so llod mode can be used.
           examples:
           - true
+        input_args:
+          type: array
+          description: Input options the source only opened with (HLS segments with unusual names). The channel needs them in
+            `ffmpeg_input_args`.
+          items:
+            type: string
+          examples:
+          - - -allowed_extensions
+            - ALL
+            - -extension_picky
+            - '0'
         qualities:
           type: array
           description: DASH and HLS sources with several qualities. In the order of the manifest or master playlist.
