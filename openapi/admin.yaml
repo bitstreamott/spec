@@ -17827,7 +17827,7 @@ components:
           description: Channels only. The source counts each viewer instead of each open channel.
     PricingInputs:
       type: object
-      required: [currency, live, vod, machines, costs, traffic, delivery, use_live, use_vod, expected_clients, margin_clients, margin_distributors, fee, client_sizes, distributor_sizes]
+      required: [currency, live, vod, machines, costs, traffic, delivery, use_live, use_vod, min_use, expected_clients, margin_clients, margin_distributors, fee, client_sizes, distributor_sizes]
       properties:
         currency:
           type: string
@@ -17893,6 +17893,10 @@ components:
         use_vod:
           type: number
           description: The same for movies and series.
+        min_use:
+          type: number
+          default: 80
+          description: Least use a plan is priced for, percent of its connections. A new buyer has no history.
         expected_clients:
           type: integer
           description: Clients to split the costs by. 0 uses the clients of today.
@@ -17923,7 +17927,7 @@ components:
           type: number
     PricingGroup:
       type: object
-      required: [lines, sold, use, measured]
+      required: [lines, sold, use, account, measured]
       properties:
         lines:
           type: integer
@@ -17932,6 +17936,9 @@ components:
           description: Connections.
         use:
           $ref: '#/components/schemas/PricingUse'
+        account:
+          type: number
+          description: How full an account gets at its own peak, on average, 0 to 1.
         measured:
           type: boolean
           description: False while there is too little history. Then `use` is a typical value.
@@ -17956,7 +17963,7 @@ components:
           description: Connections to buy from the VOD source.
     PricingResult:
       type: object
-      required: [basis, clients, assumed, peak_live, peak_vod, monthly, total, mbps, capacity, new_machines, cost_client, price_client, live_connection, vod_connection, vod_stream, vod_source, apps, plans, distributors]
+      required: [basis, clients, assumed, peak_live, peak_vod, monthly, total, mbps, capacity, new_machines, cost_client, price_client, live_connection, vod_connection, vod_stream, vod_source, apps, plans, distributors, accounts]
       properties:
         basis:
           type: object
@@ -18053,10 +18060,16 @@ components:
           type: array
           items:
             type: object
-            required: [connections, cost, price]
+            required: [connections, service, per_client, cost, price]
             properties:
               connections:
                 type: integer
+              service:
+                type: number
+                description: Sources, servers, traffic and monthly costs.
+              per_client:
+                type: number
+                description: Apps and costs per client.
               cost:
                 type: number
               price:
@@ -18075,6 +18088,34 @@ components:
                 $ref: '#/components/schemas/PricingOffer'
               both:
                 $ref: '#/components/schemas/PricingOffer'
+        accounts:
+          type: array
+          description: The distributors of today (10 connections or more, the 200 largest) by their own peak.
+          items:
+            type: object
+            required: [line_id, username, connections, live, vod, users, measured, cost, price]
+            properties:
+              line_id:
+                type: integer
+                format: int64
+              username:
+                type: string
+              connections:
+                type: integer
+              live:
+                type: number
+              vod:
+                type: number
+              users:
+                type: integer
+                description: Different addresses at that moment.
+              measured:
+                type: boolean
+                description: False when the account hardly played. Then the minimum use stands in.
+              cost:
+                type: number
+              price:
+                type: number
     Pricing:
       type: object
       required: [configured, inputs, servers, clients, at, result, changes, changed_at, unread]
