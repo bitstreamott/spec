@@ -132,6 +132,8 @@ tags:
   description: The signed in user.
 - name: Setup
   description: First run wizard.
+- name: Notices
+  description: Videos shown instead of an error.
 - name: Branding
   description: The panel brand of the owner (name, logo, tone, login screen).
 - name: Users
@@ -10349,6 +10351,366 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /notices:
+    get:
+      operationId: getNotices
+      tags:
+      - Notices
+      summary: Notice videos in use
+      description: |-
+        What a viewer sees instead of an error. Null is the built-in video. Roles: `admin`. API key scopes: `streams:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:read
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticeChoices'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      operationId: updateNotices
+      tags:
+      - Notices
+      summary: Choose notice videos
+      description: |-
+        Only the reasons sent change. Null goes back to the built-in video. Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoticeChoices'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticeChoices'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notice-videos:
+    get:
+      operationId: listNoticeVideos
+      tags:
+      - Notices
+      summary: List notice videos
+      description: |-
+        Every stored video. The built-in ones are not listed. Roles: `admin`. API key scopes: `streams:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:read
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NoticeVideo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createNoticeVideo
+      tags:
+      - Notices
+      summary: Create a designed notice video
+      description: |-
+        The panel draws three PNG layers; a server animates and encodes them once. The answer comes before that: follow `status`. Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoticeVideoDraw'
+      responses:
+        '201':
+          description: Stored, waiting for a server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticeVideo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notice-videos/upload:
+    post:
+      operationId: uploadNoticeVideo
+      tags:
+      - Notices
+      summary: Upload a notice video
+      description: |-
+        An MP4 up to 50 MB and 60 seconds. A server converts it to 1280x720 H.264. Errors: `invalid_video`, `file_too_large`. Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - name
+              - file
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Stored, waiting for a server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticeVideo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notice-videos/defaults/{reason}/file:
+    parameters:
+    - name: reason
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/NoticeReason'
+    get:
+      operationId: getDefaultNoticeVideo
+      tags:
+      - Notices
+      summary: Get a built-in notice video
+      description: |-
+        In the default language of the panel. Roles: `admin`. API key scopes: `streams:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:read
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: The MP4.
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notice-videos/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    put:
+      operationId: redrawNoticeVideo
+      tags:
+      - Notices
+      summary: Replace a designed notice video
+      description: |-
+        The version in use keeps playing until the new one is encoded. Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoticeVideoDraw'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticeVideo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      operationId: renameNoticeVideo
+      tags:
+      - Notices
+      summary: Rename a notice video
+      description: |-
+         The name is only shown in the panel. Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticeVideo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      operationId: deleteNoticeVideo
+      tags:
+      - Notices
+      summary: Delete a notice video
+      description: |-
+        Refused with `video_in_use` while the panel or a channel uses it; `details.used_by` has the `notices` of the panel and the number of `channels`. Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notice-videos/{id}/file:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getNoticeVideoFile
+      tags:
+      - Notices
+      summary: Get the encoded notice video
+      description: |-
+        404 until a server has encoded it. Roles: `admin`. API key scopes: `streams:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:read
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: The MP4.
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notice-videos/{id}/retry:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      operationId: retryNoticeVideo
+      tags:
+      - Notices
+      summary: Encode a failed notice video again
+      description: |-
+        Only for `status` failed. Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticeVideo'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /branding:
     get:
       operationId: getBranding
@@ -19984,6 +20346,8 @@ components:
           type: boolean
         hot_standby:
           type: boolean
+        notices:
+          $ref: '#/components/schemas/NoticeChoices'
         hot_standby_schedule:
           type: array
           maxItems: 28
@@ -29805,6 +30169,143 @@ components:
           type: boolean
           default: false
           description: Turn the copy on right away.
+    NoticeReason:
+      type: string
+      enum:
+      - banned
+      - expired
+      - limit
+      - offline
+      description: "`banned`: the account is banned. `expired`: its time is over. `limit`: another device took the connection, or none is free. `offline`: every source of the channel failed."
+    NoticeChoice:
+      type:
+      - object
+      - 'null'
+      properties:
+        'off':
+          type: boolean
+          description: Show the plain error instead of a video.
+        video_id:
+          type: integer
+          format: int64
+          minimum: 0
+          description: A stored video. 0 or left out is the built-in one.
+    NoticeChoices:
+      type: object
+      description: One choice per reason. In a channel, a reason left out follows the panel.
+      properties:
+        banned:
+          $ref: '#/components/schemas/NoticeChoice'
+        expired:
+          $ref: '#/components/schemas/NoticeChoice'
+        limit:
+          $ref: '#/components/schemas/NoticeChoice'
+        offline:
+          $ref: '#/components/schemas/NoticeChoice'
+    NoticeDesign:
+      type: object
+      required:
+      - motion
+      - duration_s
+      properties:
+        motion:
+          type: string
+          enum:
+          - waves
+          - glow
+          - particles
+          - stripes
+        duration_s:
+          type: integer
+          minimum: 5
+          maximum: 15
+    NoticeVideoDraw:
+      type: object
+      required:
+      - name
+      - design
+      - back
+      - motion
+      - front
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        design:
+          type: string
+          description: "`NoticeDesign` as JSON."
+        fields:
+          type: string
+          description: JSON object with what the editor needs to open the video again, up to 1 MB. Returned as sent.
+        back:
+          type: string
+          format: binary
+          description: PNG 1280x720.
+        motion:
+          type: string
+          format: binary
+          description: "PNG of the layer that moves: waves 2560x720, particles 1280x1440, stripes 2560x1440, glow 1280x720. It repeats once along each axis it moves on."
+        front:
+          type: string
+          format: binary
+          description: PNG 1280x720 with the text and the logo.
+    NoticeVideo:
+      type: object
+      required:
+      - id
+      - name
+      - kind
+      - status
+      - error
+      - playable
+      - sha256
+      - duration_ms
+      - bytes
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - design
+          - upload
+        design:
+          $ref: '#/components/schemas/NoticeDesign'
+        fields:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum:
+          - pending
+          - working
+          - ready
+          - failed
+        error:
+          type: string
+          description: "Why it failed: `too_long`, `invalid_video`, `node_lost` (the server stopped answering), `encode_failed`."
+        playable:
+          type: boolean
+          description: An encoded version exists. While a new one is encoded it is the older one.
+        sha256:
+          type: string
+        duration_ms:
+          type: integer
+        bytes:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
     Stream:
       type: object
       description: A live channel, radio station or created channel. The kind is fixed by the endpoint that created it.
@@ -30029,6 +30530,8 @@ components:
             it late by streaming.warm_backup_delay_seconds (default 8), so a switch lands before they run out of picture. Default false.
           examples:
           - false
+        notices:
+          $ref: '#/components/schemas/NoticeChoices'
         hot_standby_schedule:
           type: array
           maxItems: 28
@@ -30365,6 +30868,8 @@ components:
             it late by streaming.warm_backup_delay_seconds (default 8), so a switch lands before they run out of picture. Default false.
           examples:
           - false
+        notices:
+          $ref: '#/components/schemas/NoticeChoices'
         hot_standby_schedule:
           type: array
           maxItems: 28
@@ -31094,6 +31599,8 @@ components:
             it late by streaming.warm_backup_delay_seconds (default 8), so a switch lands before they run out of picture. Default false.
           examples:
           - false
+        notices:
+          $ref: '#/components/schemas/NoticeChoices'
         hot_standby_schedule:
           type: array
           maxItems: 28
