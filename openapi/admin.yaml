@@ -24837,6 +24837,12 @@ components:
             digits and _, up to 32.
           examples:
           - maria_tv
+        client_email:
+          type: string
+          description: Optional email of the person using the line. Spaces around it are removed. Never sent to apps.
+          maxLength: 254
+          examples:
+          - maria@example.com
         id:
           type: integer
           description: Unique id.
@@ -25128,6 +25134,12 @@ components:
             digits and _, up to 32.
           examples:
           - maria_tv
+        client_email:
+          type: string
+          description: Optional email of the person using the line. Spaces around it are removed. Never sent to apps.
+          maxLength: 254
+          examples:
+          - maria@example.com
         username:
           type: string
           description: Login used by IPTV apps. Generated when omitted on create. Letters, digits and `._@-`.
@@ -25305,6 +25317,12 @@ components:
             digits and _, up to 32.
           examples:
           - maria_tv
+        client_email:
+          type: string
+          description: Optional email of the person using the line. Spaces around it are removed. Never sent to apps.
+          maxLength: 254
+          examples:
+          - maria@example.com
         username:
           type: string
           description: Login used by IPTV apps. Generated when omitted on create. Letters, digits and `._@-`.
