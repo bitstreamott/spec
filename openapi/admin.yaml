@@ -18174,7 +18174,7 @@ components:
           description: Most connections first, 10 at most.
           items:
             type: object
-            required: [line_id, username, owner, connections, open, open_live, ips, max_connections]
+            required: [line_id, username, owner, connections, open, ips, max_connections]
             properties:
               line_id:
                 type: integer
@@ -18191,9 +18191,6 @@ components:
               open:
                 type: integer
                 description: Every connection the line has open now, channels too. This is what counts for the limit.
-              open_live:
-                type: integer
-                description: Channels and radios of `open`.
               ips:
                 type: integer
                 description: Different addresses among the connections through this login.
