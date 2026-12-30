@@ -18167,14 +18167,14 @@ components:
           type: boolean
     VodAccountUsers:
       type: object
-      required: [data, connections, lines]
+      required: [data, connections, lines, open]
       properties:
         data:
           type: array
           description: Most connections first, 10 at most.
           items:
             type: object
-            required: [line_id, username, owner, connections, ips, max_connections]
+            required: [line_id, username, owner, connections, open, open_live, ips, max_connections]
             properties:
               line_id:
                 type: integer
@@ -18187,9 +18187,16 @@ components:
                 description: Username of the owner of the line.
               connections:
                 type: integer
+                description: Through this login.
+              open:
+                type: integer
+                description: Every connection the line has open now, channels too. This is what counts for the limit.
+              open_live:
+                type: integer
+                description: Channels and radios of `open`.
               ips:
                 type: integer
-                description: Different addresses among these connections.
+                description: Different addresses among the connections through this login.
               max_connections:
                 type: integer
                 description: Limit of the line. 0 is no limit.
@@ -18199,6 +18206,9 @@ components:
         lines:
           type: integer
           description: Lines that use this login now.
+        open:
+          type: integer
+          description: Every connection these lines have open now, channels too.
     VodPool:
       type: object
       required: [id, dns, enabled, reserve_mode, reserve_value, check_minutes, checked_at, current_id, accounts, switches]
