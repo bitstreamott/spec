@@ -231,7 +231,7 @@ Line fields: `line_id`, `username`, `owner_id`, `package_id`, `exp_date`, `max_c
 - `line.disabled`: `reason` is `manual`, `detection` or `expired`.
 - `line.expiring`: sent 7, 3 and 1 days before the end (`days`). Not sent for lines created with less time than that. `line.expired`: sent when the time ends. Both only for lines that are on, once each, checked every minute. A panel that was off tells the last 24 hours when it comes back.
 - `connection.started` and `connection.ended`: viewers of the servers. Content that the app opens directly at the source has none. A viewer who opens too slowly may have only the end. `kind` is `live`, `radio`, `movie` or `episode`.
-- `connection.limit`: a viewer was refused because the line has all its connections in use. At most once a minute per line.
+- `connection.limit`: a line with all its connections in use opened one more. The new viewer was refused, or the oldest one was cut, as the line is set. At most once a minute per line.
 - `stream.recovered`: a channel that failed plays again, also when it plays from a backup source.
 - `node.offline`: a server is offline for a minute or more. `node.online`: a server told as offline is back.
 - `movie.created`, `series.created`, `episode.created`: made one by one. A list import sends one `import.done`.
