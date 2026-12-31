@@ -66,10 +66,10 @@ From Bitstream 0.7.0. A channel runs on a server, and some work must be done the
 }
 ```
 
-- It needs `filters`, `calls` or the permission `servers:channels` (see below). Only `stream.url` can run on servers for now. It must also be in `hooks.filters`, with its `timeout_ms`.
+- It needs `filters`, `calls` or one of the permissions `servers:channels` and `servers:panel` (see below). Only `stream.url` can run on servers for now. It must also be in `hooks.filters`, with its `timeout_ms`.
 - With more than one server, the admin chooses the servers in the install screen, also in the update that brings this part. They can be changed later. A server outside the list never runs the plugin, and the panel does not run it in its place: the channel goes to its next source.
 - Each server gets the signed package from the panel and checks it. It installs the Python and the libraries of `requires`, one set per server.
-- The program speaks the protocol of the backend: `init`, with `settings` and `node_id`, `filter` and `call`. It can send `log` and, with a permission, `channel.*`. Every other call answers `-32601`: `api`, `kv.*`, `secret.*` and `catalog.*` exist only in the backend.
+- The program speaks the protocol of the backend: `init`, with `settings` and `node_id`, `filter` and `call`. It can send `log` and, with a permission, `channel.*`, `kv.*` and `screen.send`. Every other call answers `-32601`: `api`, `secret.*` and `catalog.*` exist only in the backend.
 - `settings` go to the chosen servers, passwords included. `BS_DATA_DIR` is a folder on that server. It goes away when the server leaves the list.
 - The program can read its own package, its Python, the system folders and `/opt/bitstream/ffmpeg`. It can write only in `BS_DATA_DIR` and in the temporary folder. The same goes for what it starts. This needs Linux 5.13 or newer. On an older kernel `calls` are refused.
 - A plugin can have only this part, without `backend`, when it has no other filter, event or job.
@@ -139,6 +139,27 @@ An event that is not answered is not sent again. After a start, ask `channel.lis
 
 During a gradual update of bs-node, the new version starts with a copy of `BS_DATA_DIR` (up to 1 GiB for each plugin) and of the sources, taken when the update starts. The old version keeps running the plugin until its last viewer leaves, so for a while there are two copies of the program, each with its own channels.
 
+### Use the panel from the server
+
+From Bitstream 0.9.0, on the panel and on the server. With the permission `servers:panel`, shown at install, the program on the server uses the storage of the module in the panel and sends messages to its screen. The backend is not in the way, and a module without a backend can do it too.
+
+| Call | Does |
+|---|---|
+| `kv.get`, `kv.set`, `kv.delete`, `kv.list` | The same storage as the backend, with the same limits. |
+| `screen.send` | `{"data": <JSON>}`: a message to the open screens of the module, which get it with `sdk.servers.onMessage` within about 2 seconds. |
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"screen.send","params":{"data":{"stream_id":7,"progress":50}}}
+{"jsonrpc":"2.0","id":2,"result":{}}
+```
+
+- All the servers share the storage, and the last write stays. Put `node_id` of `init` in the key of what belongs to one server.
+- When the panel is away the call fails with the code `-32001`: try again later. What the program needs to go on working belongs in `BS_DATA_DIR`.
+- Up to 3000 calls a minute on each server, 32 at the same time.
+- A message has up to 64 KiB. The panel keeps the last 200 for 10 minutes, and a screen gets only what comes after it opens. Keep in `kv` what must not be lost.
+- The backend can also use `screen.send`.
+- Calls need Linux 5.13 or newer on the server, which isolates the program.
+
 ## Control to module
 
 | Method | Params | Result | Deadline |
@@ -159,7 +180,8 @@ During a gradual update of bs-node, the new version starts with a copy of `BS_DA
 | `kv.get` | `{"key": "k"}` | `{"value": <JSON or null>}` |
 | `kv.set` | `{"key": "k", "value": <JSON>}` | `{}` |
 | `kv.delete` | `{"key": "k"}` | `{}` |
-| `kv.list` | `{"prefix": "notes:"}` | `{"items": [{"key": "notes:1", "value": <JSON>}]}` |
+| `kv.list` | `{"prefix": "notes:", "after": "", "limit": 100, "keys_only": false}` | `{"items": [{"key": "notes:1", "value": <JSON>}], "next": ""}` |
+| `screen.send` | `{"data": <JSON>}` | `{}` |
 | `secret.get` | `{"key": "k"}` | `{"value": "text" or null}` |
 | `secret.set` | `{"key": "k", "value": "text"}` | `{}` |
 | `secret.delete` | `{"key": "k"}` | `{}` |
@@ -175,7 +197,9 @@ During a gradual update of bs-node, the new version starts with a copy of `BS_DA
 
 `log` writes in the module log. With `stream_id` (optional) and the permission `streams:write`, the line goes to the log of that channel instead, with the name of the module before the text. At most 10 such lines per second. A line that cannot go there (no permission, no such channel, over the limit) goes to the module log. On a server, `stream_id` must be a channel of that server, and the other lines go to the log of bs-node.
 
-`api` runs the admin API (`spec/openapi/admin.yaml`, path relative to `/api/v1`) as the module's own API key: the scopes in `permissions`, 600 requests per minute, audited, never allowed to do what needs a signed in person (2FA, passwords, API keys, modules). KV: keys up to 200 characters, values up to 4 MiB, 10 000 keys per module.
+`api` runs the admin API (`spec/openapi/admin.yaml`, path relative to `/api/v1`) as the module's own API key: the scopes in `permissions`, 600 requests per minute, audited, never allowed to do what needs a signed in person (2FA, passwords, API keys, modules). KV: keys up to 200 characters, values up to 4 MiB, 100 000 keys per module (10 000 before Bitstream 0.9.0).
+
+`kv.list` gives the keys in order, up to 1000 at a time. From Bitstream 0.9.0, `next` is empty on the last page: otherwise send it as `after`, with the same `prefix`, to get the next one. With `limit` (1 to 1000), or from a server, a page also ends near 8 MiB, so it can have fewer items than `limit`. `keys_only` leaves the values out.
 
 `cron.*` (from Bitstream 0.7.0) makes schedules while the module runs, for example one per account. `cron.set` creates the schedule, or replaces all of it when the name exists: `enabled` is true and `data` is null when left out. `"enabled": false` pauses it. At each matching minute, in the panel timezone, the module gets `job` with its `name` and `data`. Names have 1 to 32 characters of `a-z`, `0-9` and `_` and cannot repeat a job of the manifest. Up to 100 schedules per module and 64 KiB of `data` each. Schedules survive restarts and updates. Nothing runs while the module is off, and missed runs are not made up. An older panel answers `-32601`.
 

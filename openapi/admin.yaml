@@ -13879,7 +13879,7 @@ paths:
       description: |-
         Runs one of `server_calls` on the servers of the plugin and waits for the answers. Without `node_id` it runs on every server of the plugin at the same time. The error of one server comes in its result, and the status is still `200`.
 
-        `409 module_off`, `409 not_on_server` or `409 no_servers_part`. The audit log keeps the name of the call, never `data`.
+        `409 module_off`, `409 not_on_server` or `409 no_servers_part`. The audit log keeps the name of the call, never `data`, and the same call of the same user once a minute.
 
         Roles: `admin`. API key scopes: `modules:call`.
       x-roles:
@@ -14083,6 +14083,51 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /modules/{module_id}/messages:
+    parameters:
+    - $ref: '#/components/parameters/ModuleId'
+    get:
+      operationId: getModuleMessages
+      tags:
+      - Modules
+      summary: Messages of a plugin for its screen
+      description: |-
+        What the plugin sent with `screen.send`, oldest first, up to 100 at a time. Without `after` the answer has no messages, only `last`: where to start. Send `last` as `after` in the next request. The last 200 messages stay for 10 minutes.
+
+        Roles: `admin`. API key scopes: `modules:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - modules:read
+      parameters:
+      - name: after
+        in: query
+        schema:
+          type: string
+        description: '`last` of the answer before.'
+      responses:
+        '200':
+          description: Messages.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ModuleMessage'
+                  last:
+                    type: string
+                required:
+                - data
+                - last
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /modules/{module_id}/ui/{file}:
     parameters:
     - $ref: '#/components/parameters/ModuleId'
@@ -33711,6 +33756,21 @@ components:
           default: 25000
       required:
       - call
+    ModuleMessage:
+      type: object
+      properties:
+        id:
+          type: string
+        node_id:
+          type: integer
+          format: int64
+          description: The server that sent it. `0` is the backend of the plugin, on the panel.
+        at:
+          type: string
+          format: date-time
+        data:
+          description: What the plugin sent, up to 64 KiB.
+      required: [id, node_id, at, data]
     ModuleCallResult:
       type: object
       properties:
