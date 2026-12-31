@@ -16,7 +16,7 @@
     "permissions": {
       "type": "array",
       "uniqueItems": true,
-      "description": "Admin API scopes (x-scopes of admin.yaml) plus client_routes, catalog:sync and servers:choose. Never a modules: scope.",
+      "description": "Admin API scopes (x-scopes of admin.yaml) plus client_routes, catalog:sync, servers:choose and servers:channels. Never a modules: scope.",
       "items": { "type": "string", "pattern": "^([a-z]+:[a-z]+|client_routes)$" }
     },
     "backend": {
@@ -36,9 +36,8 @@
     "servers": {
       "type": "object",
       "required": ["exec"],
-      "anyOf": [{ "required": ["filters"] }, { "required": ["calls"] }],
       "additionalProperties": false,
-      "description": "A part that runs on the servers (LBs) an admin chooses.",
+      "description": "A part that runs on the servers (LBs) an admin chooses. It needs filters, calls or the permission servers:channels.",
       "properties": {
         "exec": {
           "type": "object",

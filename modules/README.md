@@ -66,10 +66,10 @@ From Bitstream 0.7.0. A channel runs on a server, and some work must be done the
 }
 ```
 
-- It needs `filters`, `calls` or both. Only `stream.url` can run on servers for now. It must also be in `hooks.filters`, with its `timeout_ms`.
-- The admin chooses the servers in the install screen and can change them later. A server outside the list never runs the plugin, and the panel does not run it in its place: the channel goes to its next source.
+- It needs `filters`, `calls` or the permission `servers:channels` (see below). Only `stream.url` can run on servers for now. It must also be in `hooks.filters`, with its `timeout_ms`.
+- With more than one server, the admin chooses the servers in the install screen, also in the update that brings this part. They can be changed later. A server outside the list never runs the plugin, and the panel does not run it in its place: the channel goes to its next source.
 - Each server gets the signed package from the panel and checks it. It installs the Python and the libraries of `requires`, one set per server.
-- The program speaks the protocol of the backend: `init`, with `settings` and `node_id`, `filter` and `call`. It can send `log`. Every other call answers `-32601`: `api`, `kv.*`, `secret.*` and `catalog.*` exist only in the backend.
+- The program speaks the protocol of the backend: `init`, with `settings` and `node_id`, `filter` and `call`. It can send `log` and, with a permission, `channel.*`. Every other call answers `-32601`: `api`, `kv.*`, `secret.*` and `catalog.*` exist only in the backend.
 - `settings` go to the chosen servers, passwords included. `BS_DATA_DIR` is a folder on that server. It goes away when the server leaves the list.
 - The program can read its own package, its Python, the system folders and `/opt/bitstream/ffmpeg`. It can write only in `BS_DATA_DIR` and in the temporary folder. The same goes for what it starts. This needs Linux 5.13 or newer. On an older kernel `calls` are refused.
 - A plugin can have only this part, without `backend`, when it has no other filter, event or job.
@@ -97,6 +97,47 @@ The program on the server gets:
 {"jsonrpc":"2.0","id":9,"method":"call","params":{"call":"check","data":{"args":["news","1080"]},"timeout_ms":25000}}
 {"jsonrpc":"2.0","id":9,"result":{"data":{"code":0}}}
 ```
+
+### Control the channels of the server
+
+From Bitstream 0.9.0, on the panel and on the server. With the permission `servers:channels`, shown at install, the program on the server controls the channels of that server. It talks to bs-node on the same machine and the panel is not asked, so it works the same when the panel is away. A plugin with this permission needs neither `filters` nor `calls`.
+
+| Call | Params | Result |
+|---|---|---|
+| `channel.list` | `{}` | `{"channels": [...]}` |
+| `channel.get` | `{"stream_id": 7}` | the channel, plus `sources` (what plays now), `panel_sources`, `input_args`, `stats` and `log` (last lines of FFmpeg) |
+| `channel.set_sources` | `{"stream_id": 7, "sources": [...], "now": true}` | `{"changed": bool}` |
+| `channel.clear_sources` | `{"stream_id": 7, "now": true}` | `{"changed": bool}` |
+| `channel.start`, `channel.stop`, `channel.restart` | `{"stream_id": 7}` | `{}` |
+
+A channel has `stream_id`, `name`, `state` (`starting`, `running`, `stalled`, `backoff`, `stopped`), `source_index`, `error`, `reason`, `restarts`, `on_demand`, `viewers`, `relayed` (the picture comes from the parent server) and `plugin` (the plugin that gives its sources, or empty).
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"channel.set_sources","params":{"stream_id":7,"sources":[
+  {"url":"https://example.com/live.m3u8","user_agent":"Player/1.0","headers":{"Referer":"https://example.com/"},"input_args":["-probesize","500000"]},
+  {"url":"http://127.0.0.1:9000/7.ts"}]}}
+{"jsonrpc":"2.0","id":1,"result":{"changed":true}}
+```
+
+- `sources` has 1 to 20 items, in order of preference. They take the place of the sources of the panel. To keep those as a backup, put them at the end: `channel.get` gives them in `panel_sources`.
+- `input_args` accepts the same FFmpeg options as the channel form. `variant` and `audio_variant` choose the quality and the audio of a DASH source.
+- `like` is the position, from 1, of a source of the panel. The new source then uses the connection limit and the network options (proxy) of that one. Without it, it has none.
+- With `now: false` the channel changes at its next start or failure. With `now: true`, the default, a channel on air restarts its input at once and the viewers stay connected.
+- The sources stay until the plugin gives them back, is turned off or leaves the server, or an admin edits the sources of the channel. A restart of bs-node or of the plugin keeps them.
+- They exist only on this server. The panel still shows its own list, and the log of the channel says which plugin changed it. The filter `stream.url` is not called for them.
+- A channel takes sources from one plugin at a time. 24/7 channels refuse, and channels in direct mode are not here.
+- `channel.stop` stops the channel until somebody opens it or starts it.
+
+The program gets events, in order, one at a time, each with 5 seconds to answer:
+
+- `channel.status`: a channel started, failed, came back, changed its source or stopped. `data` has `stream_id`, `state`, `source_index`, `error` and `reason`.
+- `channel.sources_cleared`: an admin edited the sources, or the channel left this server. `data` has `stream_id`. The sources of the plugin are gone.
+
+An event that is not answered is not sent again. After a start, ask `channel.list` for the state of now.
+
+`init` also brings `ffmpeg` and `ffprobe`, the paths of the default build of the server. The program can run them with any option and offer the result to a channel on an address such as `http://127.0.0.1:9000/7.ts`.
+
+During a gradual update of bs-node, the new version starts with a copy of `BS_DATA_DIR` (up to 1 GiB for each plugin) and of the sources, taken when the update starts. The old version keeps running the plugin until its last viewer leaves, so for a while there are two copies of the program, each with its own channels.
 
 ## Control to module
 

@@ -13507,7 +13507,7 @@ paths:
                   default: false
                 node_ids:
                   type: array
-                  description: Servers for the part that runs on servers (`has_servers`). Left out in an update, they stay as they are.
+                  description: Servers for the part that runs on servers (`has_servers`). Needed to install, and in the update that brings that part, when there is more than one server; `409 servers_required` when it is missing. With one server it goes there. Left out in any other update, they stay as they are.
                   items:
                     type: integer
                     format: int64
