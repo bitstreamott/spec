@@ -18216,7 +18216,7 @@ components:
       properties:
         data:
           type: array
-          description: Most connections first, 10 at most.
+          description: Most connections first, 10 at most. A line that counts in another one (connections_line_id) is added to that one.
           items:
             type: object
             required: [line_id, username, owner, connections, open, ips, max_connections]
@@ -25001,6 +25001,33 @@ components:
           enum:
           - kick_oldest
           - reject
+        connections_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: >-
+            Count the connections of this line in another one of the same owner, for example the line for VOD in the line for channels.
+            The max_connections and connection_policy of that line hold for both, the ones of this line are not used, and its
+            active_connections is 0. Login, bouquets and expiry stay separate. That line cannot be linked to a third one.
+            null: this line counts its own. Only admins can set it.
+          examples:
+          - 7709
+        connections_line:
+          type:
+          - object
+          - 'null'
+          readOnly: true
+          description: The line of connections_line_id.
+          required:
+          - id
+          - username
+          properties:
+            id:
+              type: integer
+              format: int64
+            username:
+              type: string
         is_trial:
           type: boolean
           examples:
@@ -25225,6 +25252,18 @@ components:
           enum:
           - kick_oldest
           - reject
+        connections_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: >-
+            Count the connections of this line in another one of the same owner, for example the line for VOD in the line for channels.
+            The max_connections and connection_policy of that line hold for both, the ones of this line are not used, and its
+            active_connections is 0. Login, bouquets and expiry stay separate. That line cannot be linked to a third one.
+            null: this line counts its own. Only admins can set it.
+          examples:
+          - 7709
         is_restreamer:
           type: boolean
           default: false
@@ -25418,6 +25457,18 @@ components:
           enum:
           - kick_oldest
           - reject
+        connections_line_id:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: >-
+            Count the connections of this line in another one of the same owner, for example the line for VOD in the line for channels.
+            The max_connections and connection_policy of that line hold for both, the ones of this line are not used, and its
+            active_connections is 0. Login, bouquets and expiry stay separate. That line cannot be linked to a third one.
+            null: this line counts its own. Only admins can set it.
+          examples:
+          - 7709
         is_trial:
           type: boolean
           examples:
