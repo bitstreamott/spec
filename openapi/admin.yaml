@@ -4451,6 +4451,32 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: clearStreamLogs
+      tags:
+      - Streams
+      summary: Clear the recent stream logs
+      description: |-
+        Removes the lines kept so far, from every node. New lines keep coming.
+
+        Roles: `admin`. API key scopes: `streams:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - streams:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /streams/{id}/stats:
     get:
       operationId: getStreamStats
@@ -7140,6 +7166,7 @@ paths:
           - error
           - fallback
           - frozen
+          - offline_video
       responses:
         '200':
           description: OK
@@ -23121,10 +23148,11 @@ components:
                 description: English explanation. Translate code and node instead.
               code:
                 type: string
-                description: not_playing (red) or backup (yellow, running on a backup source). The same colours as the channel list (`/streams?health=red` and `health=backup`).
+                description: not_playing (red), backup (yellow, running on a backup source) or offline_video (yellow, no source plays and viewers get the video chosen for the channel). The same colours as the channel list (`/streams?health=red` and `health=backup`).
                 enum:
                 - not_playing
                 - backup
+                - offline_video
               node:
                 type: string
                 description: Name of the node the code is about.
@@ -31056,7 +31084,7 @@ components:
           description: A stored video. 0 or left out is the built-in one.
     NoticeChoices:
       type: object
-      description: One choice per reason. In a channel, a reason left out follows the panel.
+      description: One choice per reason. In a channel, a reason left out follows the panel. A channel with an `offline` video of its own counts as on air while the video plays (health state `offline_video`) and restreamers get the video too.
       properties:
         banned:
           $ref: '#/components/schemas/NoticeChoice'
@@ -31792,7 +31820,7 @@ components:
       properties:
         state:
           type: string
-          description: Worst state across nodes. idle means on-demand and not running.
+          description: Worst state across nodes. idle means on-demand and not running. offline_video means that no source plays and viewers get the off air video chosen for the channel, which counts as on air.
           examples:
           - running
           enum:
@@ -31803,6 +31831,7 @@ components:
           - error
           - fallback
           - frozen
+          - offline_video
         color:
           type: string
           examples:
@@ -31948,6 +31977,7 @@ components:
           - error
           - fallback
           - frozen
+          - offline_video
         active_source_position:
           description: Position (0 = primary) of the source the node plays, null when it relays from a parent or is stopped.
           type:
