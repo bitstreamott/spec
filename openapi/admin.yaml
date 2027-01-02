@@ -180,6 +180,8 @@ tags:
   description: Automatic DNS.
 - name: Domains
   description: Domains plan, host routing, DNS records and the list of addresses.
+- name: YouTube
+  description: YouTube lives as channel sources (yt-dlp on the servers, cookies, proxy).
 - name: GeoIP
   description: IP geolocation databases (country, ASN) and their updates.
 - name: Certificates
@@ -7024,6 +7026,67 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /nodes/{id}/youtube-cookies:
+    put:
+      operationId: setNodeYouTubeCookies
+      tags:
+      - YouTube
+      summary: Give a server its own YouTube cookies
+      description: |-
+        They replace the common ones on this server.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cookies]
+              properties:
+                cookies:
+                  type: string
+      responses:
+        '204':
+          description: Done.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: removeNodeYouTubeCookies
+      tags:
+      - YouTube
+      summary: Remove the own YouTube cookies of a server
+      description: |-
+        The server uses the common ones again.
+
+        Roles: `admin`. API key scopes: `nodes:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - nodes:write
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Done.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /nodes/{id}/python:
     post:
       operationId: installNodePython
@@ -11054,6 +11117,170 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /youtube:
+    get:
+      operationId: getYouTube
+      tags:
+      - YouTube
+      summary: YouTube settings and servers
+      description: |-
+        What every server needs to open YouTube lives, and the yt-dlp of each one.
+
+        Roles: `admin`. API key scopes: `settings:read`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YouTube'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      operationId: updateYouTube
+      tags:
+      - YouTube
+      summary: Change the YouTube settings
+      description: |-
+        Send only what changes. Cookies and the proxy login are write only.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                auto_update:
+                  type: boolean
+                max_height:
+                  type: integer
+                  enum: [0, 360, 480, 720, 1080, 1440, 2160]
+                  description: Highest quality when the source has none chosen. 0 is no limit.
+                proxy:
+                  type: string
+                  maxLength: 512
+                  description: "http://, https:// or socks5://host:port, with an optional login. Empty removes it. The video goes through it too."
+                cookies:
+                  type: [string, 'null']
+                  description: Content of a cookies.txt file (Netscape format). Only the cookies of youtube.com are kept. `null` removes them.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YouTube'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /youtube/update:
+    post:
+      operationId: updateYouTubeServers
+      tags:
+      - YouTube
+      summary: Look for a new yt-dlp on the servers now
+      description: |-
+        The servers download it from the official release and check it. Follow `GET /youtube`. `409 no_server` when none could be asked.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                node_ids:
+                  type: array
+                  description: Empty is every server.
+                  items:
+                    type: integer
+                    format: int64
+      responses:
+        '202':
+          description: The servers that are looking for it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [node_ids]
+                properties:
+                  node_ids:
+                    type: array
+                    items:
+                      type: integer
+                      format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /youtube/test:
+    post:
+      operationId: testYouTube
+      tags:
+      - YouTube
+      summary: Open a YouTube link on a server
+      description: |-
+        Says if the live opens from that server, its title and the quality that plays. It does not wait for the errors remembered by the channels.
+
+        Roles: `admin`. API key scopes: `settings:write`.
+      x-roles:
+      - admin
+      x-required-scopes:
+      - settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url, node_id]
+              properties:
+                url:
+                  type: string
+                  examples:
+                  - https://www.youtube.com/@NASA/live
+                node_id:
+                  type: integer
+                  format: int64
+      responses:
+        '200':
+          description: Result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YouTubeTest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /geoip:
     get:
       operationId: getGeoIP
@@ -29134,6 +29361,8 @@ components:
           - no_node_online
           - node_offline
           - probe_failed
+          - not_live
+          - login
           - encrypted_source
           examples:
           - no_node_online
@@ -32084,6 +32313,8 @@ components:
           - http_error
           - dns
           - not_ts
+          - not_live
+          - login
           - unavailable
           examples:
           - no_data
@@ -33871,6 +34102,78 @@ components:
           format: int64
           description: How long it took.
       required: [node_id, name, ok, data, error, ms]
+    YouTube:
+      type: object
+      required: [enabled, auto_update, max_height, cookies, cookies_at, proxy_host, servers]
+      properties:
+        enabled:
+          type: boolean
+        auto_update:
+          type: boolean
+          description: The servers look for a new yt-dlp once a day.
+        max_height:
+          type: integer
+        cookies:
+          type: boolean
+          description: There are common cookies. They are never returned.
+        cookies_at:
+          type: [string, 'null']
+          format: date-time
+        proxy_host:
+          type: string
+          description: Proxy without its login, empty when there is none.
+        servers:
+          type: array
+          items:
+            $ref: '#/components/schemas/YouTubeServer'
+    YouTubeServer:
+      type: object
+      required: [id, name, online, cookies, state, yt_dlp, deno, checked_at, error]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        online:
+          type: boolean
+        cookies:
+          type: boolean
+          description: It has its own cookies.
+        state:
+          type: string
+          enum: [missing, installing, ready, 'off', error, too_old]
+          description: '`too_old`: the bs-node of this server must be updated first.'
+        yt_dlp:
+          type: string
+          description: Version of yt-dlp.
+        deno:
+          type: string
+          description: Version of deno, which yt-dlp needs for YouTube.
+        checked_at:
+          type: [string, 'null']
+          format: date-time
+        error:
+          type: string
+    YouTubeTest:
+      type: object
+      required: [ok, title, channel, height, error, error_code, ms]
+      properties:
+        ok:
+          type: boolean
+        title:
+          type: string
+        channel:
+          type: string
+        height:
+          type: integer
+        error:
+          type: string
+        error_code:
+          type: string
+          enum: ['', not_live, login, probe_failed, node_offline]
+        ms:
+          type: integer
     NodePrograms:
       type: object
       properties:
